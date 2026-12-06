@@ -8,7 +8,7 @@
 
   var state = {
     dir: null, theme: null, files: [], ga2vMedia: [], fonts: [],
-    sel: null, selRule: null, forced: {}, dirty: false, undo: [], redo: [], inst: null
+    themeList: [], sel: null, selRule: null, forced: {}, dirty: false, undo: [], redo: [], inst: null
   };
 
   // ---------------------------------------------------------------- utils
@@ -524,7 +524,7 @@
           if (f.target === 'bg' && f.key === 'type' && v === 'color') delete obj.src;
           set(v === '' ? undefined : v);
           done();
-          if (f.kind === 'sensor' || f.target === 'bg') renderProps();
+          if (f.kind === 'sensor' || f.target === 'bg' || f.key === 'slot') renderProps();
         });
         wrap.append(labelEl, sel); break;
       }
@@ -573,7 +573,13 @@
     var e = selected();
     if (!e) {
       title.append('Thème', el('small', { text: state.dir }));
-      renderGroups(S.BACKGROUND, null);
+      renderGroups(slotAwareGroups(), null);
+      var clash = slotUsers(state.theme.slot);
+      if (clash.length) {
+        var themeGroup = box.querySelector('.group .fields');
+        if (themeGroup) themeGroup.appendChild(el('div', { class: 'hint warn', text: '⚠ L’emplacement ' + state.theme.slot + ' est aussi choisi par « ' +
+          clash.join(' », « ') + ' ». À l’installation, seul le premier dossier par ordre alphabétique le garde : choisis un autre emplacement pour l’un des deux.' }));
+      }
       box.appendChild(bindingsGroup(targetObj({ target: 'bg' }), bindableProps('@background'),
         'Liaisons du fond', 'Ex. : la teinte de la vidéo suit la température du CPU.'));
       box.appendChild(el('div', { class: 'hint', text: 'Clique sur un élément de l\'écran pour le modifier. Glisser = déplacer, poignées = redimensionner (Maj = garder les proportions), flèches = 1 px (Maj = 10 px).' }));
@@ -878,6 +884,25 @@
     return [base, base + (f.key === 'rotate' ? 360 : 50)];
   }
 
+  // Slots: show which other theme already uses each Style Express slot
+  function slotUsers(slot) {
+    if (!slot) return [];
+    return state.themeList.filter(function (t) { return t.dir !== state.dir && t.slot === slot; })
+      .map(function (t) { return t.name || t.dir; });
+  }
+  function slotAwareGroups() {
+    return S.BACKGROUND.map(function (g) {
+      if (!g.fields.some(function (f) { return f.key === 'slot'; })) return g;
+      return Object.assign({}, g, { fields: g.fields.map(function (f) {
+        if (f.key !== 'slot') return f;
+        return Object.assign({}, f, { options: f.options.map(function (o) {
+          var u = slotUsers(o[0]);
+          return [o[0], o[1] + (u.length ? '  — utilisé par ' + u.join(', ') : '')];
+        }) });
+      }) });
+    });
+  }
+
   // ---------------------------------------------------------------- files
   function uploadFile(accept, cb) {
     var input = $('fileInput');
@@ -908,6 +933,7 @@
   }
   function refreshThemeList(selectDir) {
     return api('GET', '/api/themes').then(function (list) {
+      state.themeList = list;
       state.dir = selectDir || state.dir;
       renderThemeList(list);
       return list;
@@ -927,7 +953,8 @@
   function save() {
     if (!state.theme) return Promise.resolve();
     return api('PUT', '/api/themes/' + state.dir + '/theme.json', state.theme)
-      .then(function () { setDirty(false); toast('Thème enregistré'); renderThemeList(); })
+      .then(function () { setDirty(false); toast('Thème enregistré'); return refreshThemeList(); })
+      .then(function () { if (!selected() && !selectedRule()) renderProps(); })
       .catch(function (err) { $('status').className = 'err'; $('status').textContent = 'Erreur : ' + err.message; throw err; });
   }
   function confirmLeave() { return !state.dirty || confirm('Des modifications ne sont pas enregistrées. Continuer quand même ?'); }
