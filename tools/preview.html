@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>HydroShift LCD - aperçu de thème</title>
+<link rel="stylesheet" href="/api/fonts.css">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #15171c; color: #e6e6e6; display: flex; gap: 24px; padding: 24px; }
+  #screenWrap { width: 480px; height: 480px; position: relative; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 0 0 10px #2a2d35, 0 10px 40px rgba(0,0,0,.6); flex: none; }
+  #screen { position: absolute; inset: 0; }
+  aside { width: 320px; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  label { display: block; margin: 10px 0 2px; color: #9aa3b2; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  select, input[type=range] { width: 100%; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row span { width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+  .err { color: #ff7a7a; white-space: pre-wrap; }
+  button { margin-top: 12px; }
+</style>
+</head>
+<body>
+  <div id="screenWrap"><div id="screen"></div></div>
+  <aside>
+    <h1>Aperçu de thème</h1>
+    <label>Thème</label>
+    <select id="themeSel"></select>
+    <div id="meta"></div>
+    <div id="err" class="err"></div>
+    <div id="sensors"></div>
+    <label><input type="checkbox" id="anim"> Animer les capteurs</label>
+    <button id="reload">Recharger le thème</button>
+  </aside>
+
+<script src="/runtime/hs-engine.js"></script>
+<script>
+  // Sensors as L-Connect sends them (see docs/REVERSE-ENGINEERING.md)
+  const SENSORS = {
+    CPUTemperature: { Type: 'CPU', Label: 'TEMP', Unit: '°C', Value: 55, min: 20, max: 100 },
+    CPULoad:        { Type: 'CPU', Label: 'LOAD', Unit: '%',  Value: 30, min: 0, max: 100 },
+    GPUTemperature: { Type: 'GPU', Label: 'TEMP', Unit: '°C', Value: 60, min: 20, max: 100 },
+    GPULoad:        { Type: 'GPU', Label: 'LOAD', Unit: '%',  Value: 45, min: 0, max: 100 },
+    RAM:            { Type: 'RAM', Label: 'RAM',  Unit: '%',  Value: 52, min: 0, max: 100 },
+    CPUPower:       { Type: 'CPU Power', Label: 'POWER', Unit: 'W', Value: 95, min: 0, max: 300 },
+    PumpRPM:        { Type: 'PUMP', Label: 'RPM', Unit: 'RPM', Value: 2600, min: 0, max: 3200 },
+    CoolantTemp:    { Type: 'Coolant Temp', Label: 'TEMP', Unit: '°C', Value: 31, min: 20, max: 50 }
+  };
+  let inst = null, current = null;
+
+  function payload() {
+    const o = {};
+    for (const [k, v] of Object.entries(SENSORS)) o[k] = { Type: v.Type, Value: v.Value, Label: v.Label, Unit: v.Unit };
+    return o;
+  }
+  function push() { if (inst) inst.update(payload()); }
+
+  function buildSensorUI() {
+    const box = document.getElementById('sensors');
+    for (const [k, v] of Object.entries(SENSORS)) {
+      const lab = document.createElement('label'); lab.textContent = k; box.appendChild(lab);
+      const row = document.createElement('div'); row.className = 'row';
+      const r = document.createElement('input'); r.type = 'range'; r.min = v.min; r.max = v.max; r.value = v.Value; r.id = 's_' + k;
+      const out = document.createElement('span'); out.textContent = v.Value + ' ' + v.Unit;
+      r.oninput = () => { v.Value = +r.value; out.textContent = v.Value + ' ' + v.Unit; push(); };
+      v._input = r; v._out = out;
+      row.append(r, out); box.appendChild(row);
+    }
+  }
+
+  async function loadTheme(dir) {
+    const err = document.getElementById('err'); err.textContent = '';
+    try {
+      const res = await fetch('/themes/' + dir + '/theme.json');
+      const theme = await res.json();
+      current = dir;
+      document.getElementById('meta').textContent = (theme.name || dir) + ' - emplacement : ' + (theme.slot || '(aucun)');
+      const resolve = src => !src ? '' : /^(https?:|data:)/.test(src) ? src
+        : src.startsWith('@ga2v/') ? '/ga2v/' + src.slice(6) : '/themes/' + dir + '/' + src;
+      if (inst) inst.destroy();
+      inst = HSEngine.create(document.getElementById('screen'), theme, { resolve });
+      push();
+    } catch (e) { err.textContent = 'Erreur de chargement : ' + e.message; }
+  }
+
+  async function init() {
+    buildSensorUI();
+    const list = await (await fetch('/api/themes')).json();
+    const sel = document.getElementById('themeSel');
+    for (const t of list) {
+      const o = document.createElement('option'); o.value = t.dir;
+      o.textContent = t.error ? t.dir + ' (JSON invalide)' : t.name; sel.appendChild(o);
+    }
+    sel.onchange = () => loadTheme(sel.value);
+    document.getElementById('reload').onclick = () => loadTheme(sel.value);
+    if (list.length) loadTheme(list[0].dir);
+
+    let t = 0;
+    setInterval(() => {
+      if (!document.getElementById('anim').checked) return;
+      t += 0.05;
+      let i = 0;
+      for (const v of Object.values(SENSORS)) {
+        const span = v.max - v.min;
+        v.Value = Math.round(v.min + span * (0.5 + 0.45 * Math.sin(t + i++ * 1.3)));
+        v._input.value = v.Value; v._out.textContent = v.Value + ' ' + v.Unit;
+      }
+      push();
+    }, 1000);
+  }
+  init();
+</script>
+</body>
+</html>

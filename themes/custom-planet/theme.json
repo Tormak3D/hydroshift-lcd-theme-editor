@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "id": "custom-planet",
+  "name": "Custom Planet",
+  "slot": "Robot",
+  "background": {
+    "type": "video",
+    "src": "@ga2v/media/planet_city_video_bg.d7a4ca0d.webm",
+    "fit": "cover",
+    "filter": { "hue": 260, "saturate": 1.3 }
+  },
+  "elements": [
+    { "id": "badge", "type": "text", "x": 140, "y": 14, "w": 200, "h": 34,
+      "text": "CUSTOM", "font": "GoodTimesRg_Italic", "size": 20, "letterSpacing": 6,
+      "color": "#ff4fd8", "glow": "#ff4fd8", "glowSize": 10 },
+
+    { "id": "cpuRing", "type": "ring", "x": 40, "y": 70, "w": 200, "h": 200,
+      "sensor": "CPUTemperature", "min": 20, "max": 100, "sweep": 360,
+      "thickness": 14, "color": "#ff4fd8", "glow": "#ff4fd8", "trackColor": "rgba(255,255,255,0.15)",
+      "label": "CPU", "labelColor": "#7df9ff", "font": "HyperspaceRace_BoldItalic",
+      "valueSize": 76, "unitSize": 22, "textGlow": "#000" },
+
+    { "id": "gpuPanel", "type": "panel", "x": 285, "y": 100, "w": 150, "h": 140,
+      "fill": "rgba(0,0,0,0.45)", "borderWidth": 2, "borderColor": "rgba(125,249,255,0.6)", "radius": 18 },
+    { "id": "gpuTemp", "type": "value", "x": 285, "y": 100, "w": 150, "h": 140,
+      "sensor": "GPUTemperature", "label": "GPU", "labelColor": "#7df9ff", "labelSize": 22,
+      "font": "HyperspaceRace_BoldItalic", "size": 60, "unitSize": 22, "glow": "#000" },
+
+    { "id": "cpuLoadLabel", "type": "text", "x": 40, "y": 296, "w": 60, "h": 24,
+      "text": "CPU", "font": "HyperspaceRace_BoldItalic", "size": 20, "color": "#7df9ff", "align": "left", "glow": "#000" },
+    { "id": "cpuLoadBar", "type": "bar", "x": 100, "y": 301, "w": 250, "h": 14,
+      "sensor": "CPULoad", "colors": ["#7df9ff", "#ff4fd8"] },
+    { "id": "cpuLoadValue", "type": "value", "x": 360, "y": 296, "w": 80, "h": 24,
+      "sensor": "CPULoad", "font": "HyperspaceRace_BoldItalic", "size": 20, "unitSize": 20, "align": "right", "glow": "#000" },
+
+    { "id": "gpuLoadLabel", "type": "text", "x": 40, "y": 334, "w": 60, "h": 24,
+      "text": "GPU", "font": "HyperspaceRace_BoldItalic", "size": 20, "color": "#7df9ff", "align": "left", "glow": "#000" },
+    { "id": "gpuLoadBar", "type": "bar", "x": 100, "y": 339, "w": 250, "h": 14,
+      "sensor": "GPULoad", "colors": ["#7df9ff", "#ff4fd8"] },
+    { "id": "gpuLoadValue", "type": "value", "x": 360, "y": 334, "w": 80, "h": 24,
+      "sensor": "GPULoad", "font": "HyperspaceRace_BoldItalic", "size": 20, "unitSize": 20, "align": "right", "glow": "#000" },
+
+    { "id": "clock", "type": "clock", "x": 90, "y": 380, "w": 300, "h": 64,
+      "format": "HH:mm", "font": "HyperspaceRace_BoldItalic", "size": 54, "glow": "#000" }
+  ]
+}
