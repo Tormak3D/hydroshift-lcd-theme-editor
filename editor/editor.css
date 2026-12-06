@@ -145,3 +145,20 @@ button.danger, .menu-list button.danger { color: #ff6b6b; }
 .slot-row b { font-weight: 600; }
 .slot-row.used b { color: var(--accent2); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* colour palette (favourites / recent / used in theme) */
+.color-pick { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.pal-btn { padding: 1px 5px; font-size: 13px; line-height: 1; flex: none; }
+.palette-pop { position: fixed; z-index: 300; width: 236px; padding: 10px; background: #1b1f27; border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 10px 32px rgba(0,0,0,.55); }
+.pal-title { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 8px 0 5px; }
+.pal-title:first-child { margin-top: 0; }
+.pal-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.pal-hint { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
+.swatch { width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid rgba(255,255,255,.18); overflow: hidden; position: relative;
+  background: repeating-conic-gradient(#555 0% 25%, #888 0% 50%) 50% / 8px 8px; }
+.swatch > span { position: absolute; inset: 0; }
+.swatch:hover { outline: 2px solid var(--accent2); outline-offset: 1px; }
+.swatch.add { background: #262b36; color: var(--muted); font-size: 15px; line-height: 20px; }
+.swatch.add:disabled { opacity: .35; outline: none; }
+header button, header select { white-space: nowrap; }

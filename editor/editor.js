@@ -401,11 +401,114 @@
   function colorInput(value, onInput, onChange) {
     var pick = el('input', { type: 'color', value: hexOf(value) });
     var txt = el('input', { type: 'text', value: value || '', placeholder: '#rrggbb ou rgba()' });
+    var changed = function () { rememberColor(txt.value); onChange(); };
     pick.addEventListener('input', function () { txt.value = withAlpha(pick.value, txt.value); onInput(txt.value); });
-    pick.addEventListener('change', onChange);
+    pick.addEventListener('change', changed);
     txt.addEventListener('input', function () { pick.value = hexOf(txt.value); onInput(txt.value); });
-    txt.addEventListener('change', onChange);
-    return { pick: pick, txt: txt };
+    txt.addEventListener('change', changed);
+    var pal = el('button', { class: 'pal-btn', title: 'Couleurs favorites et récentes', text: '◐',
+      onclick: function (ev) {
+        ev.stopPropagation();
+        openPalette(pal, function () { return txt.value; }, function (c) {
+          txt.value = c; pick.value = hexOf(c); onInput(c); changed();
+        });
+      } });
+    // "pick" is what callers place in their rows: the native picker + the palette button
+    var wrap = el('span', { class: 'color-pick' }, [pick, pal]);
+    return { pick: wrap, txt: txt };
+  }
+
+  // ---------------------------------------------------------------- colour palette
+  // Recent colours: all themes (localStorage). Favourites: per theme (theme.palette, saved in theme.json).
+  var RECENT_KEY = 'hs-recent-colors', RECENT_MAX = 16;
+  function isColor(c) { return typeof c === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([^)]*\))$/i.test(c.trim()); }
+  function normColor(c) { return String(c).trim().toLowerCase().replace(/\s+/g, ''); }
+  function recentColors() { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (e) { return []; } }
+  function rememberColor(c) {
+    if (!isColor(c)) return;
+    var n = normColor(c);
+    var list = recentColors().filter(function (x) { return normColor(x) !== n; });
+    list.unshift(c.trim());
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
+  }
+  function themeColors() {
+    // every colour value used in the theme (elements, background, rules, bindings)
+    var seen = {}, out = [];
+    (function walk(o, key) {
+      if (typeof o === 'string') {
+        if (key !== 'palette' && isColor(o) && !seen[normColor(o)]) { seen[normColor(o)] = 1; out.push(o.trim()); }
+      } else if (Array.isArray(o)) o.forEach(function (x) { walk(x, key); });
+      else if (o && typeof o === 'object') for (var k in o) walk(o[k], k);
+    })(state.theme, '');
+    return out.slice(0, 40);
+  }
+  var palPop = null;
+  function closePalette() { if (palPop) { palPop.remove(); palPop = null; } }
+  function swatch(c, onPick, extra) {
+    var b = el('button', { class: 'swatch', title: c + (extra ? '\n' + extra : '') });
+    b.appendChild(el('span', { style: 'background:' + c }));
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); onPick(c); });
+    return b;
+  }
+  function openPalette(anchor, getCurrent, apply) {
+    var reopen = palPop && palPop._anchor === anchor;
+    closePalette();
+    if (reopen) return;
+    var pop = el('div', { class: 'palette-pop' });
+    pop._anchor = anchor;
+    pop.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    var pickAndClose = function (c) { apply(c); closePalette(); };
+    function render() {
+      pop.innerHTML = '';
+      var favs = (state.theme && state.theme.palette) || [];
+      // favourites of this theme
+      pop.appendChild(el('div', { class: 'pal-title', text: '★ Favoris du thème' }));
+      var fr = el('div', { class: 'pal-row' });
+      favs.forEach(function (c, i) {
+        var sw = swatch(c, pickAndClose, 'Clic droit : retirer des favoris');
+        sw.addEventListener('contextmenu', function (ev) {
+          ev.preventDefault();
+          favs.splice(i, 1);
+          if (!favs.length) delete state.theme.palette;
+          commit(); render();
+        });
+        fr.appendChild(sw);
+      });
+      var cur = getCurrent();
+      var add = el('button', { class: 'swatch add', text: '+', title: isColor(cur) ? 'Ajouter ' + cur + ' aux favoris' : 'Choisis d\'abord une couleur' });
+      add.disabled = !isColor(cur) || favs.some(function (x) { return normColor(x) === normColor(cur); });
+      add.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        (state.theme.palette = state.theme.palette || []).push(cur.trim());
+        commit(); render();
+      });
+      fr.appendChild(add);
+      pop.appendChild(fr);
+      if (!favs.length) pop.appendChild(el('div', { class: 'pal-hint', text: '« + » ajoute la couleur actuelle. Clic droit sur une pastille pour la retirer. Les favoris sont enregistrés avec le thème.' }));
+      // recent
+      var rec = recentColors();
+      if (rec.length) {
+        pop.appendChild(el('div', { class: 'pal-title', text: '🕘 Récentes' }));
+        var rr = el('div', { class: 'pal-row' });
+        rec.forEach(function (c) { rr.appendChild(swatch(c, pickAndClose)); });
+        pop.appendChild(rr);
+      }
+      // used in this theme
+      var used = themeColors();
+      if (used.length) {
+        pop.appendChild(el('div', { class: 'pal-title', text: '🎨 Utilisées dans ce thème' }));
+        var ur = el('div', { class: 'pal-row' });
+        used.forEach(function (c) { ur.appendChild(swatch(c, pickAndClose)); });
+        pop.appendChild(ur);
+      }
+    }
+    render();
+    document.body.appendChild(pop);
+    var r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    var left = Math.min(window.innerWidth - pw - 8, Math.max(8, r.right - pw));
+    var top = r.bottom + 6 + ph > window.innerHeight ? Math.max(8, r.top - ph - 6) : r.bottom + 6;
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    palPop = pop;
   }
 
   function fieldEl(f, e) {
@@ -565,6 +668,7 @@
   }
 
   function renderProps() {
+    closePalette();
     var box = $('props'), title = $('propsTitle');
     box.innerHTML = ''; title.innerHTML = '';
     if (!state.theme) return;
@@ -1114,6 +1218,7 @@
     if (ctrl && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
     if (ctrl && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicateSel(); return; }
     if (ev.key === 'Delete' || ev.key === 'Backspace') { if (selected()) { ev.preventDefault(); deleteSel(); } else if (selectedRule()) { ev.preventDefault(); deleteRule(state.selRule); } return; }
+    if (ev.key === 'Escape' && palPop) { closePalette(); return; }
     if (ev.key === 'Escape') { if (!$('slotsDlg').hidden) { $('slotsDlg').hidden = true; return; } select(null); return; }
     if (ev.key === 'F2' && selected()) { ev.preventDefault(); startRename(selected()); return; }
     var step = ev.shiftKey ? 10 : 1;
@@ -1156,6 +1261,8 @@
     $('btnThemeMenu').onclick = function (ev) { ev.stopPropagation(); menuList.hidden = !menuList.hidden; };
     menuList.addEventListener('click', function () { menuList.hidden = true; });
     document.addEventListener('click', function () { menuList.hidden = true; });
+    document.addEventListener('click', closePalette);
+    $('right').addEventListener('scroll', closePalette);
     $('btnImport').onclick = importTheme;
     $('btnExport').onclick = exportTheme;
     $('btnDelTheme').onclick = deleteTheme;

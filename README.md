@@ -43,6 +43,7 @@ Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications 
 | Déplacer / redimensionner | Glisser l'élément / ses poignées (Maj = garder les proportions), flèches = 1 px (Maj = 10 px) |
 | Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
 | Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
+| Couleurs | Bouton ◐ à côté de chaque couleur : favoris du thème (« + » pour ajouter la couleur actuelle, clic droit pour retirer), couleurs récentes, couleurs déjà utilisées dans le thème |
 | Fond / images | Liste des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens |
 | Calques | Ordre ▲ ▼, masquer ●, renommer (double-clic ou F2), dupliquer (Ctrl+D), supprimer (Suppr) |
 | Règles dynamiques | Section « Règles » (en bas à gauche) : **+ règle**, puis condition (capteur, seuil, hystérésis) et actions (n'importe quelle propriété d'un élément ou du fond : couleur, texte, clignotement, masquage, vidéo de fond…). Le voyant vert montre si la règle est déclenchée, **Tester** la force dans l'aperçu |

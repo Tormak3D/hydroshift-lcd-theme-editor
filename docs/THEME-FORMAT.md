@@ -20,6 +20,7 @@ origine en haut à gauche.
 | `id` | Identifiant unique (par défaut : nom du dossier). |
 | `name` | Nom affiché dans les outils. |
 | `slot` | Style Express remplacé : `Atmosphere`, `PlanetCity`, `Radio`, `Robot`, `Steampunk` ou `Time`. Un seul thème par emplacement. |
+| `palette` | Couleurs favorites du thème (outil de l'éditeur, ignoré par le rendu). |
 
 ## Chemins de fichiers
 
