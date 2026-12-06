@@ -46,6 +46,7 @@ aside { width: 260px; background: var(--panel); overflow: auto; flex: none; }
 .layer.sel { background: #173246; }
 .layer .ic { width: 18px; text-align: center; color: var(--accent2); }
 .layer .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer input.rename { flex: 1; padding: 1px 4px; font-size: 12px; }
 .layer .eye { opacity: .6; padding: 0 4px; border: 0; background: none; }
 .layer.hidden .nm { opacity: .4; text-decoration: line-through; }
 .layer-actions { display: flex; gap: 6px; margin-top: 8px; }

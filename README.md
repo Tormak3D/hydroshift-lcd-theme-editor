@@ -36,7 +36,7 @@ sur **Installer sur l'écran**.
 | Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
 | Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
 | Fond / images | Liste des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens |
-| Ordre d'empilement | Calques ▲ ▼, masquer ●, dupliquer (Ctrl+D), supprimer (Suppr) |
+| Calques | Ordre ▲ ▼, masquer ●, renommer (double-clic ou F2), dupliquer (Ctrl+D), supprimer (Suppr) |
 | Tester | Curseurs « Capteurs simulés » ou « Animer » |
 | Annuler / Enregistrer | Ctrl+Z / Ctrl+Y, Ctrl+S |
 | Envoyer sur l'écran | **Installer sur l'écran** (enregistre, puis lance `install.ps1` avec les droits admin) |

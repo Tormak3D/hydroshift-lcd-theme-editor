@@ -40,7 +40,7 @@ origine en haut à gauche.
 
 ## Éléments (`elements`)
 
-Champs communs : `id`, `type`, `x`, `y`, `w`, `h`, `opacity` (0–1), `rotate` (deg), `hidden`.
+Champs communs : `id`, `name` (nom du calque, facultatif), `type`, `x`, `y`, `w`, `h`, `opacity` (0–1), `rotate` (deg), `hidden`.
 L'ordre du tableau est l'ordre d'empilement (le dernier est au-dessus).
 
 Style de texte commun (`text`, `clock`, `value`, centre de `ring`) :

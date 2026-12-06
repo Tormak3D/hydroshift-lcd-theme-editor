@@ -68,6 +68,7 @@
     return type + n;
   }
   function elementName(e) {
+    if (e.name) return e.name;
     var t = S.TYPES[e.type];
     var extra = e.type === 'text' ? e.text : e.label || (e.sensor ? (S.SENSORS.find(function (s) { return s[0] === e.sensor; }) || [])[1] : '') || e.format || '';
     return (extra ? extra + ' · ' : '') + (t ? t.label : e.type);
@@ -326,15 +327,48 @@
       var t = S.TYPES[e.type] || {};
       var eye = el('button', { class: 'eye', title: e.hidden ? 'Afficher' : 'Masquer', text: e.hidden ? '◌' : '●',
         onclick: function (ev) { ev.stopPropagation(); e.hidden = !e.hidden; if (!e.hidden) delete e.hidden; refresh(); commit(); } });
+      var nm = el('span', { class: 'nm', text: elementName(e), title: 'Double-clic pour renommer' });
       var row = el('div', { class: 'layer' + (e.id === state.sel ? ' sel' : '') + (e.hidden ? ' hidden' : ''),
         onclick: function () { select(e.id); },
+        ondblclick: function (ev) { ev.stopPropagation(); startRename(e, nm); },
         onmouseenter: function () { hoverId = e.id; renderOverlay(); },
         onmouseleave: function () { hoverId = null; renderOverlay(); } },
-        [el('span', { class: 'ic', text: t.icon || '?' }), el('span', { class: 'nm', text: elementName(e) }), eye]);
+        [el('span', { class: 'ic', text: t.icon || '?' }), nm, eye]);
+      row.dataset.id = e.id;
       box.appendChild(row);
     })(els[i]);
     var has = !!selected();
     ['btnUp', 'btnDown', 'btnCopy', 'btnDel'].forEach(function (b) { $(b).disabled = !has; });
+  }
+
+  // Inline rename in the layers list (double-click or F2). Empty name = automatic name.
+  function startRename(e, nmEl) {
+    if (!nmEl) {
+      var row = $('layers').querySelector('.layer[data-id="' + e.id + '"]');
+      nmEl = row && row.querySelector('.nm');
+      if (!nmEl) return;
+    }
+    var input = el('input', { type: 'text', class: 'rename', value: e.name || elementName(e) });
+    nmEl.replaceWith(input);
+    input.focus(); input.select();
+    var finished = false;
+    function finish(save) {
+      if (finished) return;
+      finished = true;
+      if (save) {
+        var v = input.value.trim();
+        if (v && v !== elementName(Object.assign({}, e, { name: undefined }))) e.name = v; else delete e.name;
+        commit();
+      }
+      renderLayers(); renderProps();
+    }
+    input.addEventListener('keydown', function (ev) {
+      ev.stopPropagation();
+      if (ev.key === 'Enter') finish(true);
+      if (ev.key === 'Escape') finish(false);
+    });
+    input.addEventListener('blur', function () { finish(true); });
+    input.addEventListener('click', function (ev) { ev.stopPropagation(); });
   }
 
   // ---------------------------------------------------------------- properties panel
@@ -397,9 +431,9 @@
         wrap.append(labelEl, el('div', { class: 'row' }, [r, out])); break;
       }
       case 'text': {
-        var t = el('input', { type: 'text', value: cur || '' });
-        t.addEventListener('input', function () { set(t.value || undefined); });
-        t.addEventListener('change', done);
+        var t = el('input', { type: 'text', value: cur || '', placeholder: f.placeholder });
+        t.addEventListener('input', function () { set(t.value.trim() ? t.value : undefined); });
+        t.addEventListener('change', function () { done(); if (f.key === 'name' && !f.target) renderProps(); });
         wrap.append(labelEl, t); break;
       }
       case 'textarea': {
@@ -507,8 +541,9 @@
       return;
     }
     var t = S.TYPES[e.type];
-    title.append(t ? t.label : e.type, el('small', { text: e.id }));
-    renderGroups(t ? t.groups : [], e);
+    title.append(elementName(e), el('small', { text: t ? t.label : e.type }));
+    renderGroups([{ title: 'Calque', fields: [{ key: 'name', label: 'Nom du calque', kind: 'text', placeholder: elementName(Object.assign({}, e, { name: undefined })) }] }]
+      .concat(t ? t.groups : []), e);
   }
 
   // ---------------------------------------------------------------- files
@@ -591,6 +626,7 @@
     if (ctrl && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicateSel(); return; }
     if (ev.key === 'Delete' || ev.key === 'Backspace') { if (selected()) { ev.preventDefault(); deleteSel(); } return; }
     if (ev.key === 'Escape') { select(null); return; }
+    if (ev.key === 'F2' && selected()) { ev.preventDefault(); startRename(selected()); return; }
     var step = ev.shiftKey ? 10 : 1;
     var arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (arrows[ev.key] && selected()) { ev.preventDefault(); nudge(arrows[ev.key][0], arrows[ev.key][1]); }
