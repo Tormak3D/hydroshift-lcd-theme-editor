@@ -17,17 +17,34 @@ choisi dans `slot` est sélectionné. Détails : [docs/REVERSE-ENGINEERING.md](d
 | `runtime/` | `hs-engine.js` (rendu d'un thème), `hs-loader.js` (liaison avec la page L-Connect) |
 | `themes/` | Un dossier par thème : `theme.json` + fichiers (images, vidéos) |
 | `scripts/` | `install.ps1`, `uninstall.ps1` (demandent les droits admin) |
-| `tools/` | `devserver.py` + `preview.html` : aperçu 480×480 avec capteurs simulés |
+| `editor/` | L'éditeur visuel (servi par `tools/devserver.py`) |
+| `tools/` | `devserver.py` (serveur local de l'éditeur) + `preview.html` (aperçu simple) |
 | `docs/` | [Format des thèmes](docs/THEME-FORMAT.md), notes de rétro-ingénierie |
 
 ## Utilisation
-Aperçu d'un thème (aucune modification de L-Connect) :
+Lancer l'éditeur (Python 3 requis) :
 ```powershell
-python tools/devserver.py
+.\scripts\editor.ps1
 ```
-puis ouvrir <http://127.0.0.1:8765/tools/preview.html>.
+Il s'ouvre sur <http://127.0.0.1:8765/>. Rien n'est modifié dans L-Connect tant que tu ne cliques pas
+sur **Installer sur l'écran**.
 
-Installer tous les thèmes de `themes/` :
+| Action | Comment |
+|---|---|
+| Ajouter un élément | Palette « Ajouter » (jauges, barres, valeur, texte, heure, date, cadre, image) |
+| Déplacer / redimensionner | Glisser l'élément / ses poignées (Maj = garder les proportions), flèches = 1 px (Maj = 10 px) |
+| Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
+| Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
+| Fond / images | Liste des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens |
+| Ordre d'empilement | Calques ▲ ▼, masquer ●, dupliquer (Ctrl+D), supprimer (Suppr) |
+| Tester | Curseurs « Capteurs simulés » ou « Animer » |
+| Annuler / Enregistrer | Ctrl+Z / Ctrl+Y, Ctrl+S |
+| Envoyer sur l'écran | **Installer sur l'écran** (enregistre, puis lance `install.ps1` avec les droits admin) |
+
+Chaque thème remplace l'emplacement Style Express choisi dans ses propriétés : sélectionne cet
+emplacement dans L-Connect 3 → HydroShift LCD → Style Express.
+
+Installer tous les thèmes de `themes/` en ligne de commande :
 ```powershell
 .\scripts\install.ps1
 ```
@@ -41,6 +58,6 @@ Désinstaller :
 
 ## Feuille de route
 1. ✅ Format `theme.json` + moteur de rendu
-2. Éditeur visuel (placement à la souris, jauges, barres, textes, fonds, simulation des capteurs, export)
+2. ✅ Éditeur visuel (placement à la souris, jauges, barres, textes, fonds, simulation des capteurs, installation)
 3. Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
 4. Gestion de plusieurs thèmes et des emplacements, réinstallation en un clic

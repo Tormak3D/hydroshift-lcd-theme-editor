@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>HydroShift LCD - éditeur de thèmes</title>
+<link rel="stylesheet" href="/api/fonts.css">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header>
+  <strong class="brand">HydroShift LCD <span>Theme Editor</span></strong>
+  <select id="themeSel" title="Thème"></select>
+  <button id="btnNew" title="Nouveau thème">Nouveau</button>
+  <button id="btnDup" title="Dupliquer le thème">Dupliquer</button>
+  <span class="sep"></span>
+  <button id="btnUndo" title="Annuler (Ctrl+Z)">↶</button>
+  <button id="btnRedo" title="Rétablir (Ctrl+Y)">↷</button>
+  <span class="sep"></span>
+  <label class="tog"><input type="checkbox" id="optGrid"> Grille</label>
+  <label class="tog"><input type="checkbox" id="optSnap" checked> Magnétisme</label>
+  <select id="zoomSel" title="Zoom">
+    <option value="1">100 %</option><option value="1.25" selected>125 %</option><option value="1.5">150 %</option>
+  </select>
+  <span class="grow"></span>
+  <span id="status"></span>
+  <button id="btnSave" class="primary" title="Enregistrer (Ctrl+S)">Enregistrer</button>
+  <button id="btnInstall" title="Installer tous les thèmes dans L-Connect">Installer sur l'écran</button>
+</header>
+
+<main>
+  <aside id="left">
+    <section>
+      <h2>Ajouter</h2>
+      <div id="palette"></div>
+    </section>
+    <section class="fill">
+      <h2>Calques</h2>
+      <div id="layers"></div>
+      <div class="layer-actions">
+        <button id="btnUp" title="Monter">▲</button>
+        <button id="btnDown" title="Descendre">▼</button>
+        <button id="btnCopy" title="Dupliquer (Ctrl+D)">⧉</button>
+        <button id="btnDel" title="Supprimer (Suppr)">✕</button>
+      </div>
+    </section>
+  </aside>
+
+  <section id="center">
+    <div id="stageWrap">
+      <div id="stage">
+        <div id="screen"></div>
+        <div id="grid"></div>
+        <div id="overlay"></div>
+      </div>
+    </div>
+    <div id="sim">
+      <div class="sim-head">
+        <h2>Capteurs simulés</h2>
+        <label class="tog"><input type="checkbox" id="simAnim"> Animer</label>
+      </div>
+      <div id="sensors"></div>
+    </div>
+  </section>
+
+  <aside id="right">
+    <div id="propsTitle"></div>
+    <div id="props"></div>
+  </aside>
+</main>
+
+<input type="file" id="fileInput" hidden>
+<script src="/runtime/hs-engine.js"></script>
+<script src="schema.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

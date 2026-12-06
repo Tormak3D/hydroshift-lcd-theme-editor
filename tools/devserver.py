@@ -1,13 +1,20 @@
-"""Local dev server for the theme preview (and later the editor).
+"""Local server for the theme editor and preview. Listens on 127.0.0.1 only.
 
     python tools/devserver.py [--port 8765] [--ga2v "C:/Program Files/Lian-Li/L-Connect 3/Assets/ga2v"]
 
 Serves:
-  /                -> repository root (runtime/, themes/, tools/ ...)
-  /ga2v/...        -> L-Connect's own ga2v folder (read only), for its media and fonts
-  /api/themes      -> JSON list of themes/<id>/theme.json
-  /api/fonts.css   -> @font-face rules of the ga2v fonts, rewritten to /ga2v/fonts/
-Open http://127.0.0.1:8765/tools/preview.html
+  /                              -> redirects to /editor/
+  /...                           -> repository root (editor/, runtime/, themes/, tools/ ...)
+  /ga2v/...                      -> L-Connect's own ga2v folder (read only), for its media and fonts
+  GET  /api/themes               -> list of themes/<dir>/theme.json
+  POST /api/themes               -> create a theme {"dir", "name", "from"?}
+  GET  /api/themes/<dir>         -> {"theme": ..., "files": [...]}
+  PUT  /api/themes/<dir>/theme.json      -> save
+  PUT  /api/themes/<dir>/files/<name>    -> upload an asset (raw body)
+  GET  /api/ga2v-media           -> L-Connect's media usable as "@ga2v/..." paths
+  GET  /api/fonts.css            -> @font-face rules of the ga2v fonts, rewritten to /ga2v/fonts/
+  POST /api/install              -> runs scripts/install.ps1 (asks for admin rights)
+Open http://127.0.0.1:8765/
 """
 import argparse
 import functools
@@ -15,10 +22,16 @@ import http.server
 import json
 import os
 import re
+import shutil
+import subprocess
 import urllib.parse
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+THEMES = os.path.join(REPO, "themes")
 DEFAULT_GA2V = r"C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v"
+DIR_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm)$", re.I)
+MAX_UPLOAD = 300 * 1024 * 1024
 
 
 def safe_join(base, rel):
@@ -42,8 +55,123 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_json(self, obj, code=200):
+        data = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def read_body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_UPLOAD:
+            raise ValueError("file too large")
+        return self.rfile.read(n)
+
+    def local_only(self):
+        # Refuse requests coming from other web pages (CSRF from a browser tab)
+        origin = self.headers.get("Origin")
+        if origin and not re.match(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
+            self.send_json({"error": "forbidden origin"}, 403)
+            return False
+        return True
+
+    def theme_dir(self, name):
+        if not DIR_RE.match(name or ""):
+            return None
+        return os.path.join(THEMES, name)
+
+    def do_PUT(self):
+        if not self.local_only():
+            return
+        parts = urllib.parse.unquote(urllib.parse.urlparse(self.path).path).split("/")
+        # /api/themes/<dir>/theme.json  |  /api/themes/<dir>/files/<name>
+        try:
+            if len(parts) == 5 and parts[1:3] == ["api", "themes"] and parts[4] == "theme.json":
+                d = self.theme_dir(parts[3])
+                if not d or not os.path.isdir(d):
+                    return self.send_json({"error": "unknown theme"}, 404)
+                theme = json.loads(self.read_body().decode("utf-8"))
+                with open(os.path.join(d, "theme.json"), "w", encoding="utf-8", newline="\n") as fh:
+                    json.dump(theme, fh, ensure_ascii=False, indent=2)
+                    fh.write("\n")
+                return self.send_json({"ok": True})
+            if len(parts) == 6 and parts[1:3] == ["api", "themes"] and parts[4] == "files":
+                d = self.theme_dir(parts[3])
+                name = parts[5]
+                if not d or not os.path.isdir(d) or not FILE_RE.match(name):
+                    return self.send_json({"error": "invalid theme or file name"}, 400)
+                with open(os.path.join(d, name), "wb") as fh:
+                    fh.write(self.read_body())
+                return self.send_json({"ok": True, "src": name})
+        except ValueError as e:
+            return self.send_json({"error": str(e)}, 400)
+        self.send_json({"error": "not found"}, 404)
+
+    def do_POST(self):
+        if not self.local_only():
+            return
+        path = urllib.parse.urlparse(self.path).path
+        try:
+            if path == "/api/themes":
+                req = json.loads(self.read_body().decode("utf-8") or "{}")
+                d = self.theme_dir(req.get("dir"))
+                if not d:
+                    return self.send_json({"error": "invalid folder name (a-z, 0-9, - and _)"}, 400)
+                if os.path.exists(d):
+                    return self.send_json({"error": "a theme with this folder already exists"}, 409)
+                src = self.theme_dir(req.get("from")) if req.get("from") else None
+                if src and os.path.isdir(src):
+                    shutil.copytree(src, d)
+                    with open(os.path.join(d, "theme.json"), encoding="utf-8") as fh:
+                        theme = json.load(fh)
+                    theme["slot"] = None
+                else:
+                    os.makedirs(d)
+                    theme = {"format": 1, "background": {"type": "color", "color": "#000000"}, "elements": []}
+                theme["id"] = req["dir"]
+                theme["name"] = req.get("name") or req["dir"]
+                with open(os.path.join(d, "theme.json"), "w", encoding="utf-8", newline="\n") as fh:
+                    json.dump(theme, fh, ensure_ascii=False, indent=2)
+                    fh.write("\n")
+                return self.send_json({"ok": True, "dir": req["dir"]})
+            if path == "/api/install":
+                script = os.path.join(REPO, "scripts", "install.ps1")
+                subprocess.Popen(["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Ga2v", self.ga2v],
+                                 creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+                return self.send_json({"ok": True})
+        except (ValueError, KeyError) as e:
+            return self.send_json({"error": str(e)}, 400)
+        except OSError as e:
+            return self.send_json({"error": str(e)}, 500)
+        self.send_json({"error": "not found"}, 404)
+
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        if path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/editor/")
+            self.end_headers()
+            return
+        m = re.match(r"^/api/themes/([^/]+)$", path)
+        if m:
+            d = self.theme_dir(urllib.parse.unquote(m.group(1)))
+            f = d and os.path.join(d, "theme.json")
+            if not f or not os.path.isfile(f):
+                return self.send_json({"error": "unknown theme"}, 404)
+            with open(f, encoding="utf-8") as fh:
+                theme = json.load(fh)
+            files = sorted(n for n in os.listdir(d) if FILE_RE.match(n))
+            return self.send_json({"theme": theme, "files": files})
+        if path == "/api/ga2v-media":
+            out = []
+            for sub in ("media", "img"):
+                p = os.path.join(self.ga2v, sub)
+                for n in sorted(os.listdir(p)) if os.path.isdir(p) else []:
+                    if FILE_RE.match(n):
+                        out.append("@ga2v/" + sub + "/" + n)
+            return self.send_json(out)
         if path == "/api/themes":
             out = []
             tdir = os.path.join(REPO, "themes")
