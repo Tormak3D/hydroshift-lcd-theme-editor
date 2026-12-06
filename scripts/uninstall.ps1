@@ -4,7 +4,7 @@ param([string]$Ga2v = 'C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v')
 $ErrorActionPreference = 'Stop'
 
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Start-Process pwsh -Verb RunAs -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Ga2v `"$Ga2v`""
+    Start-Process (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Ga2v `"$Ga2v`""
     return
 }
 

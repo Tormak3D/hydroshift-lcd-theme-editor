@@ -138,7 +138,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": True, "dir": req["dir"]})
             if path == "/api/install":
                 script = os.path.join(REPO, "scripts", "install.ps1")
-                subprocess.Popen(["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Ga2v", self.ga2v],
+                shell = shutil.which("pwsh") or shutil.which("powershell") or "powershell"
+                subprocess.Popen([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Ga2v", self.ga2v],
                                  creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
                 return self.send_json({"ok": True})
         except (ValueError, KeyError) as e:
