@@ -89,6 +89,21 @@
     var e = EASING.hasOwnProperty(mode) ? EASING[mode] : EASING.smooth;
     return e ? prop + ' ' + pick(dur, 0.8) + 's ' + e : 'none';
   }
+  // Peak hold ("memory needle"): highest value of the last p.peakHold seconds (one sensor update = one tick)
+  function peakOf(n, p, v, ctx) {
+    if (!p.peakHold || v === null) { n._peak = undefined; return null; }
+    var t = (ctx && ctx.tick) || 0;
+    if (n._peak === undefined || v >= n._peak || t - n._peakT >= p.peakHold) { n._peak = v; n._peakT = t; }
+    return n._peak;
+  }
+  var blinkStyle = false;
+  function ensureBlinkStyle() {
+    if (blinkStyle) return;
+    blinkStyle = true;
+    var st = document.createElement('style');
+    st.textContent = '@keyframes hs-blink{0%,49%{opacity:1}50%,100%{opacity:.12}}';
+    document.head.appendChild(st);
+  }
 
   // Text style shared by text-like elements
   function applyText(node, p) {
@@ -154,7 +169,7 @@
       n._unit = h('span', null, row);
       return n;
     },
-    update: function (n, p, sensors) {
+    update: function (n, p, sensors, ctx) {
       applyText(n, p);
       var v = sensorNumber(sensors, p.sensor);
       n._val.textContent = fmt(v, p.decimals);
@@ -186,7 +201,7 @@
       n._unit = h('span', null, row);
       return n;
     },
-    update: function (n, p, sensors) {
+    update: function (n, p, sensors, ctx) {
       var w = p.w, hgt = p.h, cx = w / 2, cy = hgt / 2;
       var th = pick(p.thickness, 14);
       var r = Math.max(1, Math.min(w, hgt) / 2 - th / 2 - 2);
@@ -259,9 +274,10 @@
     build: function () {
       var n = h('div', { overflow: 'hidden' });
       n._fill = h('div', { position: 'absolute', transition: 'width .8s ease, height .8s ease, background .8s ease' }, n);
+      n._peakMark = h('div', { position: 'absolute', transition: 'left .4s ease, bottom .4s ease, right .4s ease, top .4s ease' }, n);
       return n;
     },
-    update: function (n, p, sensors) {
+    update: function (n, p, sensors, ctx) {
       var vertical = p.orientation === 'vertical', rev = !!p.reverse;
       var v = sensorNumber(sensors, p.sensor);
       var pct = ratio(v, pick(p.min, 0), pick(p.max, 100));
@@ -281,6 +297,17 @@
         Object.assign(n._fill.style, { top: '0', bottom: '0', left: rev ? '' : '0', right: rev ? '0' : '', height: '100%', width: (pct * 100) + '%' });
       }
       n._fill.style.boxShadow = p.glow ? '0 0 8px ' + p.glow : 'none';
+      var peak = peakOf(n, p, v, ctx), pm = n._peakMark;
+      pm.style.display = peak === null ? 'none' : '';
+      if (peak !== null) {
+        var pp = ratio(peak, pick(p.min, 0), pick(p.max, 100)) * 100, mw = pick(p.peakWidth, 3);
+        pm.style.background = pick(p.peakColor, '#ffe100');
+        pm.style.boxShadow = '0 0 6px ' + pick(p.peakColor, '#ffe100');
+        if (vertical) Object.assign(pm.style, { left: '0', right: '0', width: '', height: mw + 'px',
+          top: rev ? 'calc(' + pp + '% - ' + mw + 'px)' : '', bottom: rev ? '' : 'calc(' + pp + '% - ' + mw + 'px)' });
+        else Object.assign(pm.style, { top: '0', bottom: '0', height: '', width: mw + 'px',
+          left: rev ? '' : 'calc(' + pp + '% - ' + mw + 'px)', right: rev ? 'calc(' + pp + '% - ' + mw + 'px)' : '' });
+      }
     }
   };
 
@@ -296,11 +323,12 @@
       n._value = s('text', { 'text-anchor': 'middle' }, n._texts);
       n._val = s('tspan', null, n._value);
       n._unit = s('tspan', null, n._value);
+      n._peakNeedle = s('g', null, svg);
       n._needle = s('g', null, svg);
       n._hub = s('circle', null, svg);
       return n;
     },
-    update: function (n, p, sensors) {
+    update: function (n, p, sensors, ctx) {
       var w = p.w, hgt = p.h, cx = w / 2, cy = hgt / 2;
       var min = pick(p.min, 0), max = pick(p.max, 100);
       var g = dialAngles(p, 240);
@@ -385,6 +413,17 @@
       n._needle.style.transition = transition('transform', pick(p.animation, 'spring'), 0.9);
       n._needle.style.transform = 'rotate(' + angle + 'deg)';
       n._needle.style.filter = p.needleGlow ? 'drop-shadow(0 0 5px ' + p.needleGlow + ')' : 'none';
+      // memory needle: thin ghost needle parked at the recent maximum
+      var peak = peakOf(n, p, v, ctx), pn = n._peakNeedle;
+      pn.style.display = peak === null ? 'none' : '';
+      if (peak !== null) {
+        var pc = pick(p.peakColor, '#ffe100'), pk = [L, cx, cy, pc].join('|');
+        if (pk !== n._pkey) { n._pkey = pk; pn.innerHTML = '';
+          s('line', { x1: cx, y1: cy, x2: cx + L * 0.97, y2: cy, stroke: pc, 'stroke-width': Math.max(1.5, nw * 0.45), 'stroke-linecap': 'round', opacity: 0.85 }, pn); }
+        pn.style.transformOrigin = cx + 'px ' + cy + 'px';
+        pn.style.transition = 'transform .5s ease';
+        pn.style.transform = 'rotate(' + g.at(ratio(peak, min, max)) + 'deg)';
+      }
       var hs = pick(p.hubSize, r * 0.09);
       n._hub.setAttribute('cx', cx); n._hub.setAttribute('cy', cy); n._hub.setAttribute('r', hs);
       n._hub.setAttribute('fill', pick(p.hubColor, '#222'));
@@ -396,12 +435,13 @@
   // ---- LED / segmented bar (shift lights, VU meter) ----
   TYPES.segments = {
     build: function () { return h('div', { display: 'flex' }); },
-    update: function (n, p, sensors) {
+    update: function (n, p, sensors, ctx) {
       var count = Math.max(1, Math.min(100, Math.round(pick(p.count, 20))));
       var vertical = p.orientation === 'vertical', rev = !!p.reverse;
       var min = pick(p.min, 0), max = pick(p.max, 100);
       var v = sensorNumber(sensors, p.sensor);
       var lit = Math.round(ratio(v, min, max) * count);
+      var peak = peakOf(n, p, v, ctx), peakIdx = peak === null ? -1 : Math.round(ratio(peak, min, max) * count) - 1;
       n.style.flexDirection = vertical ? (rev ? 'column' : 'column-reverse') : (rev ? 'row-reverse' : 'row');
       n.style.gap = pick(p.gap, 3) + 'px';
       if (n.childNodes.length !== count) {
@@ -410,7 +450,7 @@
       }
       var shape = pick(p.shape, 'rect'), color = pick(p.color, '#36ff7a');
       for (var j = 0; j < count; j++) {
-        var seg = n.childNodes[j], on = j < lit;
+        var seg = n.childNodes[j], on = j < lit || j === peakIdx;
         var c = zoneColor(color, p.zones, min + (j + 1) / count * (max - min));
         seg.style.background = on ? c : pick(p.offColor, 'rgba(255,255,255,0.08)');
         seg.style.boxShadow = on && p.glow !== false && p.glow ? '0 0 6px ' + (p.glow === true ? c : p.glow) : 'none';
@@ -425,7 +465,7 @@
     '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', '-': 'g', ' ': '' };
   TYPES.digital = {
     build: function () { var n = h('div'); n._svg = s('svg', { width: '100%', height: '100%' }, n); return n; },
-    update: function (n, p, sensors) {
+    update: function (n, p, sensors, ctx) {
       var digits = Math.max(1, Math.min(8, Math.round(pick(p.digits, 3)))), dec = Math.max(0, Math.round(pick(p.decimals, 0)));
       var v = sensorNumber(sensors, p.sensor);
       var str = v === null ? '-'.repeat(digits) : Number(v).toFixed(dec);
@@ -505,6 +545,221 @@
       }
       var line = s('polyline', { points: pts.join(' '), fill: 'none', stroke: color, 'stroke-width': lw, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
       if (p.glow) line.style.filter = 'drop-shadow(0 0 4px ' + color + ')';
+    }
+  };
+
+  // ---- Linear gauge: graduated ruler with a sliding pointer (fuel / temperature gauge) ----
+  TYPES.linear = {
+    build: function () {
+      var n = h('div');
+      n._svg = s('svg', { width: '100%', height: '100%' }, n);
+      n._static = s('g', null, n._svg);
+      n._fill = s('rect', null, n._svg);
+      n._peakMark = s('g', null, n._svg);
+      n._pointer = s('g', null, n._svg);
+      return n;
+    },
+    update: function (n, p, sensors, ctx) {
+      var vertical = p.orientation === 'vertical', rev = !!p.reverse;
+      var W = p.w, H = p.h, len = vertical ? H : W, cross = vertical ? W : H;
+      var min = pick(p.min, 0), max = pick(p.max, 100);
+      var ns = pick(p.numberSize, Math.max(9, Math.min(cross * (vertical ? 0.17 : 0.22), 15)));
+      var showNumbers = p.showNumbers !== false;
+      var pad = Math.max(6, showNumbers ? ns * 1.3 : 6);
+      var a0 = pad, a1 = len - pad;
+      var pos = function (pct) { return rev ? a1 - pct * (a1 - a0) : a0 + pct * (a1 - a0); };
+      // along/across -> x/y ; vertical scales go bottom -> top
+      var xy = function (a, c) { return vertical ? [c, len - a] : [a, c]; };
+      var rect = function (aFrom, aTo, c0, c1, attrs, parent) {
+        var lo = Math.min(aFrom, aTo), hi = Math.max(aFrom, aTo), q0 = xy(lo, c0), q1 = xy(hi, c1);
+        attrs.x = Math.min(q0[0], q1[0]); attrs.y = Math.min(q0[1], q1[1]);
+        attrs.width = Math.abs(q1[0] - q0[0]); attrs.height = Math.abs(q1[1] - q0[1]);
+        return s('rect', attrs, parent);
+      };
+      var pz = p.pointerStyle === 'fill' ? (vertical ? cross * 0.12 : cross * 0.15) : cross * 0.28, bw = pick(p.bandWidth, Math.max(4, cross * 0.16)), b0 = pz, b1 = pz + bw;
+      var tl = pick(p.tickLength, Math.max(5, cross * 0.14)), tickColor = pick(p.tickColor, '#ffffff');
+      var font = (p.font ? p.font + ', ' : '') + 'sans-serif';
+      var zones = (p.zones || []).slice().sort(function (a, b) { return a.from - b.from; });
+      n._svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      var key = JSON.stringify([W, H, min, max, vertical, rev, p.zones, p.bandWidth, p.trackColor, p.majorTicks, p.minorTicks, p.tickLength,
+        p.tickColor, showNumbers, p.numberSize, p.numberColor, p.numberDivisor, p.font, p.pointerStyle]);
+      if (key !== n._key) {
+        n._key = key;
+        var st = n._static; st.innerHTML = '';
+        rect(a0, a1, b0, b1, { fill: pick(p.trackColor, 'rgba(255,255,255,0.15)'), rx: bw / 2 }, st);
+        if (p.pointerStyle !== 'fill') zones.forEach(function (z, i) {
+          var from = Math.max(min, z.from), to = i + 1 < zones.length ? zones[i + 1].from : max;
+          if (to > from) rect(pos(ratio(from, min, max)), pos(ratio(to, min, max)), b0, b1, { fill: z.color }, st);
+        });
+        var major = Math.max(1, Math.round(pick(p.majorTicks, 5))), minor = Math.max(1, Math.round(pick(p.minorTicks, 4)));
+        var total = major * minor;
+        for (var i = 0; i <= total; i++) {
+          var pct = i / total, isMajor = i % minor === 0, a = pos(pct);
+          var q0 = xy(a, b1 + 3), q1 = xy(a, b1 + 3 + (isMajor ? tl : tl * 0.55));
+          s('line', { x1: q0[0], y1: q0[1], x2: q1[0], y2: q1[1], stroke: zoneColor(tickColor, zones, min + pct * (max - min)),
+            'stroke-width': isMajor ? 2.5 : 1.2, 'stroke-linecap': 'round' }, st);
+        }
+        if (showNumbers) {
+          var div = pick(p.numberDivisor, 1) || 1;
+          for (var k = 0; k <= major; k++) {
+            var qq = xy(pos(k / major), b1 + 3 + tl + (vertical ? 4 : ns * 0.75));
+            var t = s('text', { x: qq[0], y: qq[1], 'text-anchor': vertical ? 'start' : 'middle', 'dominant-baseline': 'central',
+              'font-size': ns, fill: pick(p.numberColor, '#ffffff'), 'font-family': font }, st);
+            t.textContent = String(Math.round((min + k / major * (max - min)) / div * 10) / 10);
+          }
+        }
+      }
+      var v = sensorNumber(sensors, p.sensor), pctV = ratio(v, min, max);
+      var color = zoneColor(pick(p.pointerColor, '#ff3b3b'), zones, v);
+      var anim = pick(p.animation, 'spring');
+      // fill style: band filled up to the value (thermometer)
+      var isFill = p.pointerStyle === 'fill';
+      n._fill.style.display = isFill ? '' : 'none';
+      if (isFill) {
+        var o0 = xy(rev ? a1 : a0, 0);
+        var fr = n._fill, q = xy(a0, b0), qe = xy(a1, b1);
+        fr.setAttribute('x', Math.min(q[0], qe[0])); fr.setAttribute('y', Math.min(q[1], qe[1]));
+        fr.setAttribute('width', Math.abs(qe[0] - q[0])); fr.setAttribute('height', Math.abs(qe[1] - q[1]));
+        fr.setAttribute('rx', bw / 2); fr.setAttribute('fill', color);
+        fr.style.transformBox = 'view-box';
+        fr.style.transformOrigin = o0[0] + 'px ' + o0[1] + 'px';
+        fr.style.transition = transition('transform', anim, 0.9) + ', fill .6s ease';
+        fr.style.transform = vertical ? 'scaleY(' + pctV + ')' : 'scaleX(' + pctV + ')';
+        fr.style.filter = p.pointerGlow ? 'drop-shadow(0 0 5px ' + p.pointerGlow + ')' : 'none';
+      }
+      // pointer (drawn at value 0, then translated)
+      var ps = pick(p.pointerStyle, 'triangle');
+      var pkey = [ps, W, H, vertical, rev, pz, b0, b1, color].join('|');
+      var start = pos(0);
+      var drawPointer = function (g, col, thin) {
+        g.innerHTML = '';
+        if (ps === 'fill' && !thin) return;
+        if (ps === 'line' || thin) {
+          var l0 = xy(start, b0 - 4), l1 = xy(start, b1 + 2);
+          s('line', { x1: l0[0], y1: l0[1], x2: l1[0], y2: l1[1], stroke: col, 'stroke-width': thin ? 2 : 3, 'stroke-linecap': 'round' }, g);
+        } else {
+          var tw = Math.max(5, pz * 0.45), t0 = xy(start - tw, b0 - pz * 0.85), t1 = xy(start + tw, b0 - pz * 0.85), t2 = xy(start, b0 - 1);
+          s('polygon', { points: [t0, t1, t2].map(function (c) { return c.join(','); }).join(' '), fill: col }, g);
+        }
+      };
+      if (pkey !== n._pkey) { n._pkey = pkey; drawPointer(n._pointer, color); }
+      var shift = pos(pctV) - start;
+      var tr = vertical ? 'translate(0px,' + (-shift) + 'px)' : 'translate(' + shift + 'px,0px)';
+      n._pointer.style.transition = transition('transform', anim, 0.9);
+      n._pointer.style.transform = tr;
+      n._pointer.style.filter = p.pointerGlow ? 'drop-shadow(0 0 5px ' + p.pointerGlow + ')' : 'none';
+      // peak marker
+      var peak = peakOf(n, p, v, ctx);
+      n._peakMark.style.display = peak === null ? 'none' : '';
+      if (peak !== null) {
+        var mk = [ps, W, H, vertical, rev, p.peakColor].join('|');
+        if (mk !== n._mkey) { n._mkey = mk; drawPointer(n._peakMark, pick(p.peakColor, '#ffe100'), true); }
+        var sh = pos(ratio(peak, min, max)) - start;
+        n._peakMark.style.transition = 'transform .4s ease';
+        n._peakMark.style.transform = vertical ? 'translate(0px,' + (-sh) + 'px)' : 'translate(' + sh + 'px,0px)';
+      }
+    }
+  };
+
+  // ---- Rolling odometer: each digit is a drum that scrolls ----
+  TYPES.odometer = {
+    build: function () { return h('div', { display: 'flex', alignItems: 'stretch' }); },
+    update: function (n, p, sensors, ctx) {
+      var digits = Math.max(1, Math.min(8, Math.round(pick(p.digits, 4))));
+      var decimals = Math.max(0, Math.min(3, Math.round(pick(p.decimals, 0))));
+      var count = digits + decimals;
+      var unit = p.showUnit === false ? '' : sensorUnit(sensors, p.sensor, p.unit);
+      var gap = pick(p.gap, 3), H = p.h;
+      var unitW = unit ? Math.round(H * 0.5 * Math.max(1, unit.length) * 0.6 + 6) : 0;
+      var cellW = Math.max(6, (p.w - unitW - gap * (count - 1)) / count);
+      var font = (p.font ? p.font + ', ' : '') + 'monospace, sans-serif';
+      var key = [count, decimals, H, cellW, gap, unitW, p.digitBg, p.decimalBg, p.color, p.decimalColor, p.borderColor, p.radius, font, p.unitColor].join('|');
+      n.style.gap = gap + 'px';
+      if (key !== n._key) {
+        n._key = key;
+        n.innerHTML = '';
+        n._drums = [];
+        for (var i = 0; i < count; i++) {
+          var isDec = i >= digits;
+          var cell = h('div', { position: 'relative', overflow: 'hidden', width: cellW + 'px', height: H + 'px', flex: 'none',
+            background: isDec ? pick(p.decimalBg, '#c8102e') : pick(p.digitBg, '#111'),
+            borderRadius: pick(p.radius, 4) + 'px', border: '1px solid ' + pick(p.borderColor, 'rgba(255,255,255,0.15)'),
+            boxShadow: 'inset 0 ' + H * 0.25 + 'px ' + H * 0.2 + 'px -' + H * 0.15 + 'px rgba(0,0,0,0.75), inset 0 -' + H * 0.25 + 'px ' + H * 0.2 + 'px -' + H * 0.15 + 'px rgba(0,0,0,0.75)' }, n);
+          var drum = h('div', { position: 'absolute', left: '0', right: '0', top: '0' }, cell);
+          for (var d = 0; d <= 10; d++) {
+            var dg = h('div', { height: H + 'px', lineHeight: H + 'px', textAlign: 'center', fontFamily: font, fontWeight: 'bold',
+              fontSize: Math.round(Math.min(H * 0.7, cellW * 1.25)) + 'px',
+              color: isDec ? pick(p.decimalColor, '#ffffff') : pick(p.color, '#f2f2f2') }, drum);
+            dg.textContent = String(d % 10);
+          }
+          n._drums.push(drum);
+        }
+        n._unit = h('div', { width: unitW + 'px', flex: 'none', display: unit ? 'flex' : 'none', alignItems: 'flex-end', paddingBottom: H * 0.1 + 'px',
+          fontFamily: font, fontSize: Math.round(H * 0.42) + 'px', color: pick(p.unitColor, pick(p.color, '#f2f2f2')) }, n);
+      }
+      n._unit.textContent = unit;
+      var v = sensorNumber(sensors, p.sensor);
+      var scaled = Math.max(0, Math.round((v === null ? 0 : v) * Math.pow(10, decimals)));
+      var str = String(scaled);
+      if (str.length > count) str = new Array(count + 1).join('9');
+      while (str.length < count) str = '0' + str;
+      var tr = transition('transform', pick(p.animation, 'smooth'), 0.6);
+      for (var j = 0; j < count; j++) {
+        var dr = n._drums[j];
+        dr.style.transition = tr;
+        dr.style.transform = 'translateY(' + (-(+str[j]) * H) + 'px)';
+      }
+    }
+  };
+
+  // ---- Warning light (tell-tale): icon that lights up past a threshold ----
+  var ICONS = {
+    warning: 'M12 3 L22 20 H2 Z M12 9 V14 M12 17 V17.4',
+    temp: 'M10 13.5 V5 a2 2 0 0 1 4 0 V13.5 a4 4 0 1 1 -4 0 Z M12 9 V16.5 M16.5 6 H19 M16.5 9 H19',
+    fan: 'M12 10.2 a1.8 1.8 0 1 0 0.01 0 Z M12 10.2 C10 6 11 2.5 14.5 3.5 C16.5 4.2 15 8 13.6 11 M13.6 12.9 C17.5 12.5 21 14 19.5 17 C18.5 19 15 17 12.9 14.2 M10.4 12.9 C8.5 16.5 5.5 19 3.6 16.3 C2.5 14.4 6 12 10.2 11.6',
+    bolt: 'M13 2 L4.5 13.5 H11.5 L10.5 22 L19.5 10 H12.5 Z',
+    drop: 'M12 3 C12 3 5.5 10.5 5.5 14.5 a6.5 6.5 0 0 0 13 0 C18.5 10.5 12 3 12 3 Z',
+    engine: 'M3 10 H5 V8 H8.5 V6 H14 V8 H16.5 L18.5 10 H21 V16 H18.5 L16.5 18 H8 L6 16 H5 V14 H3 Z',
+    cpu: 'M7 7 H17 V17 H7 Z M10 10 H14 V14 H10 Z M9.5 3 V7 M14.5 3 V7 M9.5 17 V21 M14.5 17 V21 M3 9.5 H7 M3 14.5 H7 M17 9.5 H21 M17 14.5 H21',
+    pump: 'M12 4 a8 8 0 1 0 0.01 0 Z M12 12 L12 4 M12 12 L18.9 16 M12 12 L5.1 16',
+    circle: 'M12 3.5 a8.5 8.5 0 1 0 0.01 0 Z'
+  };
+  TYPES.indicator = {
+    build: function () {
+      var n = h('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' });
+      n._svg = s('svg', { viewBox: '0 0 24 24' }, n);
+      n._path = s('path', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, n._svg);
+      n._label = h('div', { lineHeight: '1', whiteSpace: 'nowrap' }, n);
+      return n;
+    },
+    update: function (n, p, sensors, ctx) {
+      var v = sensorNumber(sensors, p.sensor), th = pick(p.threshold, 80), hy = Math.abs(pick(p.hysteresis, 2));
+      var below = p.mode === 'below';
+      // hysteresis: switches on at the threshold, off only once back past threshold -/+ hysteresis
+      if (v === null) n._on = false;
+      else if (below) n._on = n._on ? v <= th + hy : v <= th;
+      else n._on = n._on ? v >= th - hy : v >= th;
+      var on = !!n._on || p.test === true;
+      var col = on ? pick(p.onColor, '#ff3b3b') : pick(p.offColor, 'rgba(255,255,255,0.14)');
+      var label = pick(p.label, '');
+      var lsz = label ? pick(p.labelSize, Math.round(Math.min(p.w, p.h) * 0.2)) : 0;
+      var isz = Math.max(4, Math.min(p.w, p.h - (label ? lsz + 4 : 0)));
+      n._svg.setAttribute('width', isz); n._svg.setAttribute('height', isz);
+      n._path.setAttribute('d', ICONS[p.icon] || ICONS.warning);
+      var filled = p.filled === true;
+      n._path.setAttribute('fill', filled ? col : 'none');
+      n._path.setAttribute('stroke', col);
+      n._path.setAttribute('stroke-width', pick(p.strokeWidth, 1.8));
+      n._svg.style.transition = 'filter .3s ease';
+      n._svg.style.filter = on && p.glow !== false ? 'drop-shadow(0 0 ' + pick(p.glowSize, 6) + 'px ' + col + ')' : 'none';
+      n._label.textContent = label;
+      n._label.style.display = label ? '' : 'none';
+      n._label.style.fontSize = lsz + 'px';
+      n._label.style.marginTop = '4px';
+      n._label.style.color = col;
+      n._label.style.fontFamily = (p.font ? p.font + ', ' : '') + 'sans-serif';
+      if (on && p.blink) { ensureBlinkStyle(); n.style.animation = 'hs-blink ' + pick(p.blinkSpeed, 0.8) + 's linear infinite'; }
+      else n.style.animation = 'none';
     }
   };
 

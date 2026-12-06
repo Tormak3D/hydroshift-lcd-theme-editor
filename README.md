@@ -32,7 +32,8 @@ sur **Installer sur l'écran**.
 
 | Action | Comment |
 |---|---|
-| Ajouter un élément | Palette « Ajouter » : compteurs à aiguille (normal ou miroir), compte-tours, barre LED « shift light », arc segmenté, afficheur 7 segments, graphique d'historique, jauges, barres, valeur, texte, heure, date, cadre, image |
+| Ajouter un élément | Palette « Ajouter » : compteurs à aiguille (normal ou miroir), compte-tours, barre LED « shift light », arc segmenté, afficheur 7 segments, jauge linéaire, thermomètre, compteur à rouleaux, témoins lumineux, graphique d'historique, jauges, barres, valeur, texte, heure, date, cadre, image |
+| Mémoire du maximum | « Mémoire du maximum » (compteurs, barres, LED, jauges linéaires) : un repère garde la valeur la plus haute quelques secondes |
 | Couleurs par seuil | Champ « Zones de couleur » : à partir de telle valeur, la jauge / l'aiguille / les LED changent de couleur |
 | Déplacer / redimensionner | Glisser l'élément / ses poignées (Maj = garder les proportions), flèches = 1 px (Maj = 10 px) |
 | Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
@@ -62,5 +63,6 @@ Désinstaller :
 1. ✅ Format `theme.json` + moteur de rendu
 2. ✅ Éditeur visuel (placement à la souris, jauges, barres, textes, fonds, simulation des capteurs, installation)
    - ✅ Jauges « tableau de bord » : compteurs à aiguille (sens normal / miroir), LED, 7 segments, graphique, zones de couleur
+   - ✅ Jauge linéaire / thermomètre, compteur à rouleaux, témoins lumineux, mémoire du maximum
 3. Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
 4. Gestion de plusieurs thèmes et des emplacements, réinstallation en un clic

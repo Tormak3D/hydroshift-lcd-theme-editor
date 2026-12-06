@@ -42,6 +42,10 @@
 
   var ZONES = { key: 'zones', label: 'Zones de couleur (à partir de la valeur…)', kind: 'zones' };
   var ANIMATION = { key: 'animation', label: 'Animation', kind: 'select', options: [['spring', 'Ressort (dépasse un peu)'], ['smooth', 'Douce'], ['none', 'Aucune']] };
+  var PEAK_HOLD = { key: 'peakHold', label: 'Mémoire du maximum (secondes, 0 = non)', kind: 'number', def: 0, min: 0, max: 600 };
+  var PEAK_COLOR = { key: 'peakColor', label: 'Couleur du repère maximum', kind: 'color', def: '#ffe100' };
+  var ICONS = [['warning', '⚠ Attention'], ['temp', '🌡 Température'], ['fan', 'Ventilateur'], ['bolt', '⚡ Puissance'], ['drop', '💧 Liquide'],
+    ['engine', 'Moteur'], ['cpu', 'Processeur'], ['pump', 'Pompe'], ['circle', '● Rond']];
   var DIRECTION = { key: 'direction', label: 'Sens', kind: 'select', options: [['cw', 'Gauche → droite (horaire)'], ['ccw', 'Droite → gauche (miroir)']], def: 'cw' };
 
   var TYPES = {
@@ -101,7 +105,7 @@
         { key: 'trackColor', label: 'Couleur du fond', kind: 'color', def: 'rgba(255,255,255,0.18)' },
         { key: 'radius', label: 'Arrondi', kind: 'number', optional: true },
         { key: 'glow', label: 'Halo', kind: 'color', optional: true },
-        ZONES, ANIMATION] },
+        ZONES, ANIMATION, PEAK_HOLD, PEAK_COLOR] },
       GEOMETRY] },
 
     dial: { label: 'Compteur à aiguille', icon: '⏲', groups: [
@@ -134,7 +138,7 @@
         { key: 'hubSize', label: 'Moyeu', kind: 'number', half: true, optional: true },
         { key: 'hubColor', label: 'Couleur moyeu', kind: 'color', def: '#222222' },
         { key: 'needleGlow', label: 'Halo aiguille', kind: 'color', optional: true },
-        ANIMATION] },
+        ANIMATION, PEAK_HOLD, PEAK_COLOR] },
       { title: 'Valeur', fields: [
         { key: 'showValue', label: 'Afficher la valeur', kind: 'check', def: true },
         { key: 'label', label: 'Libellé', kind: 'text' },
@@ -159,7 +163,7 @@
         { key: 'color', label: 'Couleur allumée', kind: 'color', def: '#36ff7a' },
         { key: 'offColor', label: 'Couleur éteinte', kind: 'color', def: 'rgba(255,255,255,0.08)' },
         { key: 'glow', label: 'Halo', kind: 'color', optional: true, auto: true },
-        ZONES] },
+        ZONES, PEAK_HOLD] },
       GEOMETRY] },
 
     digital: { label: 'Afficheur digital', icon: '8.', groups: [
@@ -191,6 +195,71 @@
         { key: 'gridColor', label: 'Grille', kind: 'color', optional: true },
         { key: 'glow', label: 'Lueur', kind: 'check', def: false },
         ZONES] },
+      GEOMETRY] },
+
+    linear: { label: 'Jauge linéaire', icon: '⊢', groups: [
+      SENSOR_RANGE_GROUP,
+      { title: 'Échelle', fields: [
+        { key: 'orientation', label: 'Orientation', kind: 'select', options: [['horizontal', 'Horizontale'], ['vertical', 'Verticale']], def: 'horizontal' },
+        { key: 'reverse', label: 'Inverser le sens', kind: 'check', def: false },
+        { key: 'bandWidth', label: 'Épaisseur bande', kind: 'number', half: true, optional: true },
+        { key: 'trackColor', label: 'Couleur bande', kind: 'color', def: 'rgba(255,255,255,0.15)' },
+        { key: 'majorTicks', label: 'Graduations', kind: 'number', half: true, def: 5, min: 1, max: 30 },
+        { key: 'minorTicks', label: 'Subdivisions', kind: 'number', half: true, def: 4, min: 1, max: 10 },
+        { key: 'tickLength', label: 'Longueur grad.', kind: 'number', half: true, optional: true },
+        { key: 'tickColor', label: 'Couleur graduations', kind: 'color', def: '#ffffff' },
+        { key: 'showNumbers', label: 'Afficher les nombres', kind: 'check', def: true },
+        { key: 'numberSize', label: 'Taille nombres', kind: 'number', half: true, optional: true },
+        { key: 'numberDivisor', label: 'Diviser par', kind: 'number', half: true, def: 1 },
+        { key: 'numberColor', label: 'Couleur nombres', kind: 'color', def: '#ffffff' },
+        { key: 'font', label: 'Police', kind: 'font' },
+        ZONES] },
+      { title: 'Curseur', fields: [
+        { key: 'pointerStyle', label: 'Style', kind: 'select', options: [['triangle', 'Flèche'], ['line', 'Trait'], ['fill', 'Remplissage (thermomètre)']], def: 'triangle' },
+        { key: 'pointerColor', label: 'Couleur', kind: 'color', def: '#ff3b3b' },
+        { key: 'pointerGlow', label: 'Halo', kind: 'color', optional: true },
+        ANIMATION, PEAK_HOLD, PEAK_COLOR] },
+      GEOMETRY] },
+
+    odometer: { label: 'Compteur à rouleaux', icon: '🔢', groups: [
+      { title: 'Capteur', fields: [
+        { key: 'sensor', label: 'Capteur', kind: 'sensor' },
+        { key: 'digits', label: 'Chiffres', kind: 'number', half: true, def: 4, min: 1, max: 8 },
+        { key: 'decimals', label: 'Décimales', kind: 'number', half: true, def: 0, min: 0, max: 3 },
+        { key: 'showUnit', label: 'Unité', kind: 'check', def: true }] },
+      { title: 'Rouleaux', fields: [
+        { key: 'color', label: 'Chiffres', kind: 'color', def: '#f2f2f2' },
+        { key: 'digitBg', label: 'Fond rouleaux', kind: 'color', def: '#111111' },
+        { key: 'decimalColor', label: 'Chiffres décimaux', kind: 'color', def: '#ffffff' },
+        { key: 'decimalBg', label: 'Fond décimales', kind: 'color', def: '#c8102e' },
+        { key: 'borderColor', label: 'Bordure', kind: 'color', def: 'rgba(255,255,255,0.15)' },
+        { key: 'unitColor', label: 'Couleur unité', kind: 'color', optional: true },
+        { key: 'gap', label: 'Écart', kind: 'number', half: true, def: 3 },
+        { key: 'radius', label: 'Arrondi', kind: 'number', half: true, def: 4 },
+        { key: 'font', label: 'Police', kind: 'font' },
+        ANIMATION] },
+      GEOMETRY] },
+
+    indicator: { label: 'Témoin lumineux', icon: '⚠', groups: [
+      { title: 'Déclenchement', fields: [
+        { key: 'sensor', label: 'Capteur', kind: 'sensor' },
+        { key: 'mode', label: 'S\'allume quand la valeur est', kind: 'select', options: [['above', 'au-dessus du seuil'], ['below', 'en dessous du seuil']], def: 'above' },
+        { key: 'threshold', label: 'Seuil', kind: 'number', half: true, def: 80, step: 'any' },
+        { key: 'hysteresis', label: 'Hystérésis', kind: 'number', half: true, def: 2, step: 'any' },
+        { key: 'test', label: 'Toujours allumé (pour tester le rendu)', kind: 'check', def: false }] },
+      { title: 'Témoin', fields: [
+        { key: 'icon', label: 'Icône', kind: 'select', options: ICONS, def: 'warning' },
+        { key: 'filled', label: 'Icône pleine', kind: 'check', def: false },
+        { key: 'strokeWidth', label: 'Épaisseur trait', kind: 'number', half: true, def: 1.8, step: 0.1 },
+        { key: 'glowSize', label: 'Taille halo', kind: 'number', half: true, def: 6 },
+        { key: 'onColor', label: 'Couleur allumé', kind: 'color', def: '#ff3b3b' },
+        { key: 'offColor', label: 'Couleur éteint', kind: 'color', def: 'rgba(255,255,255,0.14)' },
+        { key: 'glow', label: 'Halo quand allumé', kind: 'check', def: true },
+        { key: 'blink', label: 'Clignote quand allumé', kind: 'check', def: false },
+        { key: 'blinkSpeed', label: 'Période clignotement (s)', kind: 'number', def: 0.8, step: 0.1, min: 0.1 },
+        { key: 'label', label: 'Texte sous l\'icône', kind: 'text' },
+        { key: 'labelSize', label: 'Taille texte', kind: 'number', optional: true },
+        { key: 'font', label: 'Police', kind: 'font' }] },
       GEOMETRY] },
 
     panel: { label: 'Cadre', icon: '▢', groups: [
@@ -241,6 +310,13 @@
     { label: 'Arc segmenté', icon: '◌', el: { type: 'ring', w: 200, h: 200, sensor: 'GPULoad', min: 0, max: 100, sweep: 270, thickness: 16, segments: 24,
       segmentGap: 3, cap: 'butt', color: '#36ff7a', zones: [{ from: 60, color: '#ffe100' }, { from: 85, color: '#ff3b3b' }], label: 'GPU' } },
     { label: 'Afficheur digital', icon: '8.', el: { type: 'digital', w: 180, h: 70, sensor: 'CoolantTemp', digits: 3, decimals: 1, color: '#ff3b3b', glow: true } },
+    { label: 'Jauge linéaire', icon: '⊢', el: { type: 'linear', w: 260, h: 60, sensor: 'CoolantTemp', min: 20, max: 60, majorTicks: 4,
+      zones: [{ from: 40, color: '#ffb02e' }, { from: 50, color: '#ff3b3b' }], pointerColor: '#ffffff', pointerGlow: '#ffffff', peakHold: 30 } },
+    { label: 'Thermomètre', icon: '🌡', el: { type: 'linear', w: 70, h: 220, orientation: 'vertical', sensor: 'CPUTemperature', min: 20, max: 100,
+      majorTicks: 4, pointerStyle: 'fill', pointerColor: '#36c5ff', zones: [{ from: 70, color: '#ffb02e' }, { from: 85, color: '#ff3b3b' }], bandWidth: 14 } },
+    { label: 'Compteur à rouleaux', icon: '🔢', el: { type: 'odometer', w: 220, h: 56, sensor: 'PumpRPM', digits: 4, showUnit: false } },
+    { label: 'Témoin surchauffe', icon: '⚠', el: { type: 'indicator', w: 60, h: 70, sensor: 'CPUTemperature', threshold: 85, icon: 'temp',
+      onColor: '#ff3b3b', blink: true, label: 'HOT' } },
     { label: 'Graphique', icon: '📈', el: { type: 'graph', w: 300, h: 90, sensor: 'CPULoad', style: 'area', points: 60, color: '#7df9ff', glow: true } },
     { label: 'Jauge circulaire', icon: '◔', el: { type: 'ring', w: 180, h: 180, sensor: 'CPUTemperature', min: 20, max: 100, sweep: 270, thickness: 14, color: '#ff4fd8', label: 'CPU' } },
     { label: 'Demi-jauge', icon: '◠', el: { type: 'ring', w: 200, h: 200, sensor: 'GPULoad', min: 0, max: 100, sweep: 180, thickness: 16, color: '#7df9ff', label: 'GPU' } },

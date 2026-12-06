@@ -70,6 +70,11 @@ arc segmenté, graduations), chaque morceau prend la couleur de sa propre positi
 ### Animation (`animation`)
 `ring`, `bar`, `dial` : `spring` (dépasse légèrement puis revient, comme une aiguille), `smooth`, `none`.
 
+### Mémoire du maximum (`peakHold`)
+`dial`, `bar`, `segments`, `linear` : `peakHold` = durée en secondes (0 ou absent = désactivé).
+Un repère reste sur la valeur la plus haute atteinte pendant cette durée (aiguille fantôme, trait ou
+LED allumée), puis redescend. `peakColor` (défaut `#ffe100`) sauf pour `segments`, `peakWidth` pour `bar`.
+
 ### `ring` (jauge circulaire)
 `sensor`, `min`, `max`, `sweep` (angle couvert, 360 = cercle complet, 270 = jauge classique, 180 = demi-cercle),
 `direction` (`cw` gauche → droite, `ccw` miroir), `startAngle` (optionnel), `thickness`, `cap` (`round`/`butt`),
@@ -107,6 +112,22 @@ centre : `showValue`, `valueSize`, `valueColor`, `textGlow`, `decimals`, `showUn
 `sensor`, `min`, `max`, `points` (nombre de mesures gardées, une par mise à jour des capteurs, ≈ 1 s),
 `style` (`area`, `line`, `bars`), `color`, `zones` (couleur selon la dernière valeur), `lineWidth`,
 `fillOpacity`, `barGap`, `gridColor`, `glow` (`true`/`false`).
+
+### `linear` (jauge linéaire / thermomètre)
+`sensor`, `min`, `max`, `orientation`, `reverse`, `bandWidth`, `trackColor`, `zones` (bandes colorées),
+`majorTicks` (5), `minorTicks` (4), `tickLength`, `tickColor`, `showNumbers`, `numberSize`, `numberColor`,
+`numberDivisor`, `font`, `pointerStyle` (`triangle`, `line`, `fill` = bande remplie comme un thermomètre),
+`pointerColor` (suit les zones), `pointerGlow`, `animation`, `peakHold`, `peakColor`.
+
+### `odometer` (compteur à rouleaux)
+`sensor`, `digits` (4), `decimals` (rouleaux rouges à droite), `color`, `digitBg`, `decimalColor`, `decimalBg`,
+`borderColor`, `radius`, `gap`, `font`, `showUnit`, `unit`, `unitColor`, `animation` (défaut `smooth`).
+
+### `indicator` (témoin lumineux)
+`sensor`, `mode` (`above` / `below`), `threshold`, `hysteresis` (défaut 2 : s'éteint seulement une fois
+revenu à seuil − 2, évite le clignotement autour du seuil), `icon` (`warning`, `temp`, `fan`, `bolt`, `drop`,
+`engine`, `cpu`, `pump`, `circle`), `filled`, `strokeWidth`, `onColor`, `offColor`, `glow`, `glowSize`,
+`blink`, `blinkSpeed` (s), `label`, `labelSize`, `font`, `test` (toujours allumé, pour régler le rendu).
 
 ### `panel`
 Cadre décoratif : `fill`, `borderWidth`, `borderColor`, `radius`, `blur` (flou de l'arrière-plan).
