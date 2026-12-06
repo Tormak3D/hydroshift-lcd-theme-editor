@@ -954,7 +954,7 @@
     if (!state.theme) return Promise.resolve();
     return api('PUT', '/api/themes/' + state.dir + '/theme.json', state.theme)
       .then(function () { setDirty(false); toast('Thème enregistré'); return refreshThemeList(); })
-      .then(function () { if (!selected() && !selectedRule()) renderProps(); })
+      .then(function () { if (!selected() && !selectedRule()) renderProps(); refreshScreenStatus(); })
       .catch(function (err) { $('status').className = 'err'; $('status').textContent = 'Erreur : ' + err.message; throw err; });
   }
   function confirmLeave() { return !state.dirty || confirm('Des modifications ne sont pas enregistrées. Continuer quand même ?'); }
@@ -967,11 +967,141 @@
       .then(function () { toast('Thème « ' + name + ' » créé. Choisis son emplacement dans les propriétés du thème.', 4000); })
       .catch(function (err) { toast('Création impossible : ' + err.message, 4000); });
   }
-  function install() {
-    if (!confirm('Enregistrer puis installer tous les thèmes dans L-Connect ?\n\nUne fenêtre va demander les droits administrateur, puis le service L-Connect redémarrera.')) return;
-    save().then(function () { return api('POST', '/api/install'); })
-      .then(function () { toast('Installation lancée : valide la demande de droits administrateur.', 5000); })
-      .catch(function (err) { toast('Installation impossible : ' + err.message, 5000); });
+  // ---------------------------------------------------------------- screen: publish / install / status
+  var STATUS_TEXT = {
+    ok: ['ok', '● Écran à jour', 'Les thèmes enregistrés sont sur l\'écran.'],
+    outdated: ['outdated', '● Modifications non publiées', 'Clique sur « Publier sur l\'écran » (pas de droits admin, pas de redémarrage).'],
+    'needs-install': ['install', '● Installation admin requise', 'Une installation avec les droits admin est nécessaire une fois (ancienne version installée ou dossier non modifiable). Ensuite, publier sera instantané.'],
+    'not-installed': ['install', '● Pas installé', 'Rien n\'est installé dans L-Connect (ou une mise à jour de L-Connect a tout effacé) : la publication lancera l\'installation admin.']
+  };
+  var lastScreen = null;
+  function refreshScreenStatus() {
+    return api('GET', '/api/screen').then(function (st) {
+      lastScreen = st;
+      var t = STATUS_TEXT[st.state] || ['', st.state, ''];
+      var chip = $('screenStatus');
+      chip.className = 'chip ' + t[0];
+      chip.textContent = t[1];
+      chip.title = t[2] + (st.publishedAt ? '\nDernière publication : ' + st.publishedAt : '') + '\nL-Connect : ' + st.ga2v;
+      return st;
+    }).catch(function () { $('screenStatus').textContent = '● état inconnu'; });
+  }
+  function adminInstall(reason) {
+    var why = reason === 'not-installed' ? 'Rien n\'est encore installé dans L-Connect (ou une mise à jour l\'a effacé).'
+      : 'La version installée sur l\'écran est ancienne ou son dossier n\'est pas modifiable.';
+    if (!confirm(why + '\n\nLancer l\'installation ? Une fenêtre va demander les droits administrateur, puis le service L-Connect redémarrera.\nC\'est la seule fois : les publications suivantes seront instantanées, sans droits admin.')) return Promise.resolve();
+    return api('POST', '/api/install').then(function () {
+      toast('Installation lancée : valide la demande de droits administrateur.', 6000);
+      var tries = 0;
+      var poll = function () {
+        refreshScreenStatus().then(function (st) {
+          if (st && st.state === 'ok') { toast('Installation terminée : les thèmes sont sur l\'écran.', 5000); return; }
+          if (++tries < 60) setTimeout(poll, 3000);
+        });
+      };
+      setTimeout(poll, 4000);
+    });
+  }
+  function publishToScreen() {
+    return save().then(function () { return fetch('/api/publish', { method: 'POST' }); }).then(function (r) {
+      return r.json().then(function (j) {
+        if (r.status === 409) return adminInstall(j.needsInstall);
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        (j.warnings || []).forEach(function (w) { toast('⚠ ' + w, 6000); });
+        var cur = state.theme && state.theme.slot;
+        toast('Publié sur l\'écran (' + j.themes + ' thème' + (j.themes > 1 ? 's' : '') + ')' +
+          (cur ? ' : sélectionne « ' + cur + ' » dans L-Connect pour voir celui-ci.' : '. Ce thème n\'a pas d\'emplacement : choisis-en un (bouton Emplacements).'), 5000);
+        return refreshScreenStatus();
+      });
+    }).catch(function (err) { toast('Publication impossible : ' + err.message, 5000); });
+  }
+
+  // ---------------------------------------------------------------- slots dialog
+  var slotDraft = null;
+  function openSlots() {
+    var go = state.dirty ? save() : Promise.resolve();
+    go.then(function () { return refreshThemeList(); }).then(function (list) {
+      slotDraft = {};
+      S.SLOTS.filter(Boolean).forEach(function (sl) {
+        var t = list.find(function (x) { return x.slot === sl; });
+        slotDraft[sl] = t ? t.dir : '';
+      });
+      renderSlotRows(list);
+      $('slotsDlg').hidden = false;
+    });
+  }
+  function renderSlotRows(list) {
+    var box = $('slotRows');
+    box.innerHTML = '';
+    Object.keys(slotDraft).forEach(function (sl) {
+      var sel = el('select');
+      sel.appendChild(el('option', { value: '', text: '— Style Express d\'origine —' }));
+      list.forEach(function (t) { if (!t.error) sel.appendChild(el('option', { value: t.dir, text: t.name || t.dir })); });
+      sel.value = slotDraft[sl];
+      sel.addEventListener('change', function () {
+        // a theme sits in one slot only: free its previous one
+        Object.keys(slotDraft).forEach(function (k) { if (k !== sl && sel.value && slotDraft[k] === sel.value) slotDraft[k] = ''; });
+        slotDraft[sl] = sel.value;
+        renderSlotRows(list);
+      });
+      box.appendChild(el('div', { class: 'slot-row' + (slotDraft[sl] ? ' used' : '') }, [el('b', { text: sl }), sel]));
+    });
+  }
+  function applySlots(thenPublish) {
+    var assign = {};
+    Object.keys(slotDraft).forEach(function (k) { assign[k] = slotDraft[k] || null; });
+    return api('POST', '/api/slots', { assign: assign }).then(function () {
+      $('slotsDlg').hidden = true;
+      // keep the theme open in sync with what was written
+      var mine = Object.keys(slotDraft).find(function (k) { return slotDraft[k] === state.dir; }) || null;
+      if (state.theme) {
+        if (mine) state.theme.slot = mine; else state.theme.slot = null;
+        if (!state.dirty) lastSnap = snapshot();
+      }
+      return refreshThemeList().then(function () {
+        if (!selected() && !selectedRule()) renderProps();
+        toast('Emplacements enregistrés');
+        return thenPublish ? publishToScreen() : refreshScreenStatus();
+      });
+    }).catch(function (err) { toast('Impossible : ' + err.message, 4000); });
+  }
+
+  // ---------------------------------------------------------------- theme files: delete / export / import
+  function deleteTheme() {
+    if (!state.theme) return;
+    if (!confirm('Supprimer le thème « ' + (state.theme.name || state.dir) + ' » ?\n\nIl est déplacé dans themes/.trash (récupérable à la main). Pense à republier pour le retirer de l\'écran.')) return;
+    var dir = state.dir;
+    api('DELETE', '/api/themes/' + dir).then(function () {
+      setDirty(false);
+      state.dir = null;
+      return refreshThemeList();
+    }).then(function (list) {
+      toast('Thème supprimé (déplacé dans themes/.trash)', 4000);
+      if (list.length) return loadTheme(list[0].dir);
+      state.theme = null; if (state.inst) { state.inst.destroy(); state.inst = null; }
+      renderLayers(); renderRules(); renderProps();
+    }).then(refreshScreenStatus).catch(function (err) { toast('Suppression impossible : ' + err.message, 4000); });
+  }
+  function exportTheme() {
+    if (!state.theme) return;
+    (state.dirty ? save() : Promise.resolve()).then(function () {
+      var a = el('a', { href: '/api/themes/' + encodeURIComponent(state.dir) + '/export', download: state.dir + '.zip' });
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+  }
+  function importTheme() {
+    if (!confirmLeave()) return;
+    var input = $('fileInput');
+    input.accept = '.zip,application/zip';
+    input.value = '';
+    input.onchange = function () {
+      var file = input.files[0]; if (!file) return;
+      api('POST', '/api/import?name=' + encodeURIComponent(file.name), file, true)
+        .then(function (r) { return refreshThemeList(r.dir).then(function () { return loadTheme(r.dir); }).then(function () { return r; }); })
+        .then(function (r) { toast('Thème « ' + r.name + ' » importé. Choisis son emplacement (bouton Emplacements).', 5000); refreshScreenStatus(); })
+        .catch(function (err) { toast('Import impossible : ' + err.message, 5000); });
+    };
+    input.click();
   }
 
   // ---------------------------------------------------------------- keyboard
@@ -984,7 +1114,7 @@
     if (ctrl && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
     if (ctrl && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicateSel(); return; }
     if (ev.key === 'Delete' || ev.key === 'Backspace') { if (selected()) { ev.preventDefault(); deleteSel(); } else if (selectedRule()) { ev.preventDefault(); deleteRule(state.selRule); } return; }
-    if (ev.key === 'Escape') { select(null); return; }
+    if (ev.key === 'Escape') { if (!$('slotsDlg').hidden) { $('slotsDlg').hidden = true; return; } select(null); return; }
     if (ev.key === 'F2' && selected()) { ev.preventDefault(); startRename(selected()); return; }
     var step = ev.shiftKey ? 10 : 1;
     var arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
@@ -1017,7 +1147,20 @@
     window.addEventListener('beforeunload', function (ev) { if (state.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
     $('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
     $('btnSave').onclick = function () { save(); };
-    $('btnInstall').onclick = install;
+    $('btnInstall').onclick = publishToScreen;
+    $('btnSlots').onclick = function () { if (state.theme || state.themeList.length) openSlots(); };
+    $('slotsCancel').onclick = function () { $('slotsDlg').hidden = true; };
+    $('slotsApply').onclick = function () { applySlots(false); };
+    $('slotsApplyPublish').onclick = function () { applySlots(true); };
+    var menuList = $('themeMenu').querySelector('.menu-list');
+    $('btnThemeMenu').onclick = function (ev) { ev.stopPropagation(); menuList.hidden = !menuList.hidden; };
+    menuList.addEventListener('click', function () { menuList.hidden = true; });
+    document.addEventListener('click', function () { menuList.hidden = true; });
+    $('btnImport').onclick = importTheme;
+    $('btnExport').onclick = exportTheme;
+    $('btnDelTheme').onclick = deleteTheme;
+    refreshScreenStatus();
+    setInterval(refreshScreenStatus, 15000);
     $('btnNew').onclick = function () { if (confirmLeave()) createTheme(null); };
     $('btnDup').onclick = function () { if (state.theme && confirmLeave()) createTheme(state.dir); };
     $('btnUp').onclick = function () { moveSel(1); };

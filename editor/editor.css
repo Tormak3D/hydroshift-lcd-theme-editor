@@ -123,3 +123,25 @@ button.test.on { background: #ffb02e; border-color: #ffb02e; color: #1a1000; }
 .action .row.grow { flex: 1; display: flex; gap: 4px; }
 .action .field > label { margin-bottom: 2px; }
 .linkbtn { text-align: left; width: 100%; }
+
+/* theme menu, screen status, slots dialog */
+.menu { position: relative; }
+.menu-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 50; min-width: 240px; display: flex; flex-direction: column;
+  background: #1b1f27; border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.menu-list[hidden] { display: none; }
+.menu-list button { text-align: left; border: 0; background: none; padding: 7px 10px; }
+.menu-list button:hover { background: #262b36; }
+.menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+button.danger, .menu-list button.danger { color: #ff6b6b; }
+.chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; cursor: default; }
+.chip.ok { color: #36ff7a; border-color: rgba(54,255,122,.4); }
+.chip.outdated { color: #ffb02e; border-color: rgba(255,176,46,.5); }
+.chip.install { color: #ff6b6b; border-color: rgba(255,107,107,.5); }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 200; }
+.modal[hidden] { display: none; }
+.dialog { width: 460px; max-width: calc(100vw - 40px); background: #161920; border: 1px solid var(--line); border-radius: 12px; padding: 18px; box-shadow: 0 16px 48px rgba(0,0,0,.6); }
+.dialog h2 { font-size: 13px; color: var(--text); margin-bottom: 6px; }
+.slot-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1c2029; }
+.slot-row b { font-weight: 600; }
+.slot-row.used b { color: var(--accent2); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

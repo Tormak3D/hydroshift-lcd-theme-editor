@@ -47,3 +47,18 @@ L'interface renvoie son profil au service à son ouverture.
 - Les mises à jour de L-Connect réécrivent `ga2v` → relancer `scripts/install.ps1`.
 - `Program Files` exige les droits admin.
 - Pas de 7ᵉ entrée dans la liste sans modifier l'exécutable.
+
+## Publication sans redémarrage (étape 4)
+- `install.ps1` (admin) donne au compte de l'utilisateur le droit de modifier `Assets\ga2v\custom\` (`icacls … (OI)(CI)M`).
+- `tools/publish.py` réécrit ensuite `custom\` sans droits admin : thèmes copiés dans `custom\themes-<horodatage>\`
+  (les 2 derniers dossiers sont gardés : une vidéo encore lue par l'écran ne peut pas être supprimée),
+  `themes.js`, `published.json` (empreinte pour l'état « à jour » de l'éditeur), puis `version.js` en dernier.
+- `hs-loader.js` relit `custom/version.js` toutes les 3 s par injection d'un `<script>` (fonctionne quel que soit
+  le schéma de la page, file:// ou autre ; repli sans `?v=` si la query est refusée). `window.HS_LIVE` donne
+  l'horodatage des thèmes et l'empreinte SHA-1 du moteur et du chargeur :
+  thèmes changés → `themes.js` réinjecté ; moteur changé → `hs-engine.js` réinjecté puis thèmes reconstruits ;
+  chargeur changé → le nouveau `hs-loader.js` reprend la main (`handover()` / `dispose()` de l'ancien : dernier
+  Effect sélectionné, derniers capteurs).
+- Une mise à jour de L-Connect remplace `ga2v` : les balises disparaissent d'`index.html`, l'éditeur affiche
+  « Pas installé » et la publication relance l'installation admin.
+

@@ -19,7 +19,7 @@ choisi dans `slot` est sélectionné. Détails : [docs/REVERSE-ENGINEERING.md](d
 | `examples/` | Thèmes d'exemple versionnés, copiés une fois dans `themes/` au premier lancement de l'éditeur |
 | `scripts/` | `install.ps1`, `uninstall.ps1` (demandent les droits admin) |
 | `editor/` | L'éditeur visuel (servi par `tools/devserver.py`) |
-| `tools/` | `devserver.py` (serveur local de l'éditeur) + `preview.html` (aperçu simple) |
+| `tools/` | `devserver.py` (serveur local de l'éditeur), `publish.py` (publication sur l'écran), `preview.html` (aperçu simple) |
 | `docs/` | [Format des thèmes](docs/THEME-FORMAT.md), notes de rétro-ingénierie |
 
 ## Utilisation
@@ -28,7 +28,12 @@ Lancer l'éditeur (Python 3 requis) :
 .\scripts\editor.ps1
 ```
 Il s'ouvre sur <http://127.0.0.1:8765/>. Rien n'est modifié dans L-Connect tant que tu ne cliques pas
-sur **Installer sur l'écran**.
+sur **Publier sur l'écran**.
+
+**Première fois** (et après chaque mise à jour de L-Connect, qui efface ses fichiers) : « Publier » lance
+l'installation avec les droits admin, puis le service L-Connect redémarre. **Ensuite**, publier est instantané :
+pas de droits admin, pas de redémarrage, l'écran recharge les thèmes tout seul en 3 secondes.
+Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications non publiées* ou *Installation admin requise*.
 
 | Action | Comment |
 |---|---|
@@ -44,17 +49,22 @@ sur **Installer sur l'écran**.
 | Liaisons capteur | Groupe « Liaisons capteur » d'un élément (ou « Liaisons du fond ») : une propriété suit un capteur en continu (opacité, rotation, couleur, teinte du fond…) |
 | Tester | Curseurs « Capteurs simulés » ou « Animer » |
 | Annuler / Enregistrer | Ctrl+Z / Ctrl+Y, Ctrl+S |
-| Envoyer sur l'écran | **Installer sur l'écran** (enregistre, puis lance `install.ps1` avec les droits admin) |
+| Envoyer sur l'écran | **Publier sur l'écran** (enregistre puis publie tous les thèmes ; la première fois : installation admin) |
+| Emplacements | Bouton **Emplacements** : quel thème remplace chacun des 6 Style Express, sans conflit possible (« Appliquer et publier ») |
+| Gérer les thèmes | Menu **Thème ▾** : nouveau, dupliquer, importer / exporter en `.zip` (pour partager un thème), supprimer (déplacé dans `themes/.trash`) |
 
 Chaque thème remplace l'emplacement Style Express choisi dans ses propriétés : sélectionne cet
 emplacement dans L-Connect 3 → HydroShift LCD → Style Express.
 
-Installer tous les thèmes de `themes/` en ligne de commande :
+En ligne de commande : installation (admin, une fois et après chaque mise à jour de L-Connect)
 ```powershell
 .\scripts\install.ps1
 ```
-puis, dans L-Connect 3 → HydroShift LCD → Style Express, choisir l'emplacement du thème (ex. **Robot**).
-À relancer après chaque mise à jour de L-Connect.
+puis publications suivantes (sans droits admin)
+```powershell
+python tools\publish.py
+```
+et, dans L-Connect 3 → HydroShift LCD → Style Express, choisir l'emplacement du thème (ex. **Robot**).
 
 Désinstaller :
 ```powershell
@@ -67,4 +77,4 @@ Désinstaller :
    - ✅ Jauges « tableau de bord » : compteurs à aiguille (sens normal / miroir), LED, 7 segments, graphique, zones de couleur
    - ✅ Jauge linéaire / thermomètre, compteur à rouleaux, témoins lumineux, mémoire du maximum
 3. ✅ Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
-4. Gestion de plusieurs thèmes et des emplacements, réinstallation en un clic
+4. ✅ Gestion des thèmes (import/export .zip, corbeille) et des emplacements, publication instantanée sans droits admin avec rechargement à chaud sur l'écran

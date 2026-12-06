@@ -10,8 +10,18 @@
 <header>
   <strong class="brand">HydroShift LCD <span>Theme Editor</span></strong>
   <select id="themeSel" title="Thème"></select>
-  <button id="btnNew" title="Nouveau thème">Nouveau</button>
-  <button id="btnDup" title="Dupliquer le thème">Dupliquer</button>
+  <div class="menu" id="themeMenu">
+    <button id="btnThemeMenu" title="Gérer les thèmes">Thème ▾</button>
+    <div class="menu-list" hidden>
+      <button id="btnNew">＋ Nouveau thème</button>
+      <button id="btnDup">⧉ Dupliquer ce thème</button>
+      <button id="btnImport">⇪ Importer un thème (.zip)…</button>
+      <button id="btnExport">⇩ Exporter ce thème (.zip)</button>
+      <hr>
+      <button id="btnDelTheme" class="danger">✕ Supprimer ce thème…</button>
+    </div>
+  </div>
+  <button id="btnSlots" title="Quel thème remplace quel Style Express">Emplacements</button>
   <span class="sep"></span>
   <button id="btnUndo" title="Annuler (Ctrl+Z)">↶</button>
   <button id="btnRedo" title="Rétablir (Ctrl+Y)">↷</button>
@@ -24,7 +34,8 @@
   <span class="grow"></span>
   <span id="status"></span>
   <button id="btnSave" class="primary" title="Enregistrer (Ctrl+S)">Enregistrer</button>
-  <button id="btnInstall" title="Installer tous les thèmes dans L-Connect">Installer sur l'écran</button>
+  <span id="screenStatus" class="chip" title="État de l'écran">…</span>
+  <button id="btnInstall" title="Envoyer tous les thèmes enregistrés sur l'écran">Publier sur l'écran</button>
 </header>
 
 <main>
@@ -73,6 +84,20 @@
 </main>
 
 <input type="file" id="fileInput" hidden>
+
+<div id="slotsDlg" class="modal" hidden>
+  <div class="dialog">
+    <h2>Emplacements Style Express</h2>
+    <p class="hint">Chaque thème remplace un des 6 Style Express de L-Connect. Choisis ensuite cet emplacement dans
+      L-Connect 3 → HydroShift LCD → Style Express pour l'afficher.</p>
+    <div id="slotRows"></div>
+    <div class="dialog-actions">
+      <button id="slotsCancel">Annuler</button>
+      <button id="slotsApply">Appliquer</button>
+      <button id="slotsApplyPublish" class="primary">Appliquer et publier</button>
+    </div>
+  </div>
+</div>
 <script src="/runtime/hs-engine.js"></script>
 <script src="schema.js"></script>
 <script src="editor.js"></script>

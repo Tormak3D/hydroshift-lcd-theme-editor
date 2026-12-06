@@ -14,17 +14,28 @@ Serves:
   GET  /api/ga2v-media           -> L-Connect's media usable as "@ga2v/..." paths
   GET  /api/fonts.css            -> @font-face rules of the ga2v fonts, rewritten to /ga2v/fonts/
   POST /api/install              -> runs scripts/install.ps1 (asks for admin rights)
+  GET  /api/screen               -> screen status (installed, writable, up to date...)
+  POST /api/publish              -> publishes themes/ to the screen without admin rights (409 if install needed)
+  POST /api/slots                -> {"assign": {"Robot": "<dir>"|null, ...}} rewrites the themes' slots
+  DELETE /api/themes/<dir>       -> moves the theme to themes/.trash/
+  GET  /api/themes/<dir>/export  -> theme folder as a .zip
+  POST /api/import?name=x.zip    -> imports a theme .zip (raw body)
 Open http://127.0.0.1:8765/
 """
 import argparse
 import functools
 import http.server
+import importlib.util
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
+import time
 import urllib.parse
+import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THEMES = os.path.join(REPO, "themes")
@@ -32,6 +43,37 @@ DEFAULT_GA2V = r"C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v"
 DIR_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm)$", re.I)
 MAX_UPLOAD = 300 * 1024 * 1024
+MAX_UNZIPPED = 600 * 1024 * 1024
+SLOTS = ("Atmosphere", "PlanetCity", "Radio", "Robot", "Steampunk", "Time")
+
+# tools/publish.py (loaded by path: python -I does not put the script folder on sys.path)
+_spec = importlib.util.spec_from_file_location("hs_publish", os.path.join(os.path.dirname(os.path.abspath(__file__)), "publish.py"))
+publish = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(publish)
+
+
+def read_theme(d):
+    with open(os.path.join(d, "theme.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def write_theme(d, theme):
+    tmp = os.path.join(d, "theme.json.tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(theme, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    os.replace(tmp, os.path.join(d, "theme.json"))
+
+
+def unique_dir(base):
+    base = re.sub(r"[^a-z0-9_-]+", "-", base.lower()).strip("-_")[:40] or "theme"
+    if not DIR_RE.match(base):
+        base = "t-" + base
+    name, n = base, 2
+    while os.path.exists(os.path.join(THEMES, name)):
+        name = f"{base}-{n}"
+        n += 1
+    return name
 
 
 def safe_join(base, rel):
@@ -93,9 +135,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if not d or not os.path.isdir(d):
                     return self.send_json({"error": "unknown theme"}, 404)
                 theme = json.loads(self.read_body().decode("utf-8"))
-                with open(os.path.join(d, "theme.json"), "w", encoding="utf-8", newline="\n") as fh:
-                    json.dump(theme, fh, ensure_ascii=False, indent=2)
-                    fh.write("\n")
+                write_theme(d, theme)
                 return self.send_json({"ok": True})
             if len(parts) == 6 and parts[1:3] == ["api", "themes"] and parts[4] == "files":
                 d = self.theme_dir(parts[3])
@@ -139,14 +179,92 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if path == "/api/install":
                 script = os.path.join(REPO, "scripts", "install.ps1")
                 shell = shutil.which("pwsh") or shutil.which("powershell") or "powershell"
-                subprocess.Popen([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Ga2v", self.ga2v],
+                subprocess.Popen([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Ga2v", self.ga2v,
+                                  "-Python", sys.executable],
                                  creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
                 return self.send_json({"ok": True})
-        except (ValueError, KeyError) as e:
+            if path == "/api/publish":
+                try:
+                    r = publish.publish(self.ga2v, REPO)
+                except publish.NeedsInstall as e:
+                    return self.send_json({"error": "install required", "needsInstall": e.args[0]}, 409)
+                return self.send_json(dict(r, ok=True))
+            if path == "/api/slots":
+                assign = json.loads(self.read_body().decode("utf-8") or "{}").get("assign", {})
+                owner = {}
+                for slot, d in assign.items():
+                    if slot not in SLOTS:
+                        return self.send_json({"error": "unknown slot " + slot}, 400)
+                    if d:
+                        owner[d] = slot
+                changed = []
+                for name in sorted(os.listdir(THEMES)):
+                    d = self.theme_dir(name)
+                    if not d or not os.path.isfile(os.path.join(d, "theme.json")):
+                        continue
+                    t = read_theme(d)
+                    cur = t.get("slot") or None
+                    new = owner.get(name)
+                    if new is None and cur and cur not in assign:
+                        new = cur                       # slot not mentioned: unchanged
+                    if new != cur:
+                        t["slot"] = new
+                        write_theme(d, t)
+                        changed.append(name)
+                return self.send_json({"ok": True, "changed": changed})
+            if path == "/api/import":
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                return self.send_json(self.import_zip(self.read_body(), (q.get("name") or ["theme.zip"])[0]))
+        except (ValueError, KeyError, zipfile.BadZipFile) as e:
             return self.send_json({"error": str(e)}, 400)
         except OSError as e:
             return self.send_json({"error": str(e)}, 500)
         self.send_json({"error": "not found"}, 404)
+
+    def import_zip(self, data, zipname):
+        """theme.json at the root of the zip or inside one top folder; only theme.json + media files."""
+        zf = zipfile.ZipFile(io.BytesIO(data))
+        names = [i for i in zf.infolist() if not i.is_dir()]
+        tj = [i for i in names if i.filename.replace("\\", "/").split("/")[-1] == "theme.json"]
+        if not tj:
+            raise ValueError("pas de theme.json dans le zip")
+        root = tj[0].filename.replace("\\", "/")[:-len("theme.json")]
+        if root.count("/") > 1:
+            raise ValueError("theme.json trop profond dans le zip")
+        if sum(i.file_size for i in names) > MAX_UNZIPPED:
+            raise ValueError("zip trop gros une fois décompressé")
+        theme = json.loads(zf.read(tj[0]).decode("utf-8"))
+        if not isinstance(theme, dict) or not isinstance(theme.get("elements", []), list):
+            raise ValueError("theme.json invalide")
+        name = unique_dir(theme.get("id") or os.path.splitext(zipname)[0])
+        d = os.path.join(THEMES, name)
+        os.makedirs(d)
+        for i in names:
+            fn = i.filename.replace("\\", "/")
+            if not fn.startswith(root):
+                continue
+            rel = fn[len(root):]
+            if "/" in rel or not FILE_RE.match(rel):     # media files of the theme folder only (no paths)
+                continue
+            with zf.open(i) as src, open(os.path.join(d, rel), "wb") as dst:
+                shutil.copyfileobj(src, dst)
+        theme["id"] = name
+        theme["slot"] = None                              # the user picks the slot
+        write_theme(d, theme)
+        return {"ok": True, "dir": name, "name": theme.get("name") or name}
+
+    def do_DELETE(self):
+        if not self.local_only():
+            return
+        m = re.match(r"^/api/themes/([^/]+)$", urllib.parse.urlparse(self.path).path)
+        d = m and self.theme_dir(urllib.parse.unquote(m.group(1)))
+        if not d or not os.path.isdir(d):
+            return self.send_json({"error": "unknown theme"}, 404)
+        trash = os.path.join(THEMES, ".trash")
+        os.makedirs(trash, exist_ok=True)
+        dst = os.path.join(trash, os.path.basename(d) + "-" + time.strftime("%Y%m%d-%H%M%S"))
+        shutil.move(d, dst)
+        return self.send_json({"ok": True, "trash": os.path.relpath(dst, REPO)})
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
@@ -155,6 +273,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header("Location", "/editor/")
             self.end_headers()
             return
+        m = re.match(r"^/api/themes/([^/]+)/export$", path)
+        if m:
+            d = self.theme_dir(urllib.parse.unquote(m.group(1)))
+            if not d or not os.path.isfile(os.path.join(d, "theme.json")):
+                return self.send_json({"error": "unknown theme"}, 404)
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                for fn in sorted(os.listdir(d)):
+                    if fn == "theme.json" or FILE_RE.match(fn):
+                        zf.write(os.path.join(d, fn), os.path.basename(d) + "/" + fn)
+            data = buf.getvalue()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", 'attachment; filename="%s.zip"' % os.path.basename(d))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if path == "/api/screen":
+            return self.send_json(publish.status(self.ga2v, REPO))
         m = re.match(r"^/api/themes/([^/]+)$", path)
         if m:
             d = self.theme_dir(urllib.parse.unquote(m.group(1)))
