@@ -40,6 +40,8 @@ sur **Installer sur l'écran**.
 | Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
 | Fond / images | Liste des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens |
 | Calques | Ordre ▲ ▼, masquer ●, renommer (double-clic ou F2), dupliquer (Ctrl+D), supprimer (Suppr) |
+| Règles dynamiques | Section « Règles » (en bas à gauche) : **+ règle**, puis condition (capteur, seuil, hystérésis) et actions (n'importe quelle propriété d'un élément ou du fond : couleur, texte, clignotement, masquage, vidéo de fond…). Le voyant vert montre si la règle est déclenchée, **Tester** la force dans l'aperçu |
+| Liaisons capteur | Groupe « Liaisons capteur » d'un élément (ou « Liaisons du fond ») : une propriété suit un capteur en continu (opacité, rotation, couleur, teinte du fond…) |
 | Tester | Curseurs « Capteurs simulés » ou « Animer » |
 | Annuler / Enregistrer | Ctrl+Z / Ctrl+Y, Ctrl+S |
 | Envoyer sur l'écran | **Installer sur l'écran** (enregistre, puis lance `install.ps1` avec les droits admin) |
@@ -64,5 +66,5 @@ Désinstaller :
 2. ✅ Éditeur visuel (placement à la souris, jauges, barres, textes, fonds, simulation des capteurs, installation)
    - ✅ Jauges « tableau de bord » : compteurs à aiguille (sens normal / miroir), LED, 7 segments, graphique, zones de couleur
    - ✅ Jauge linéaire / thermomètre, compteur à rouleaux, témoins lumineux, mémoire du maximum
-3. Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
+3. ✅ Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
 4. Gestion de plusieurs thèmes et des emplacements, réinstallation en un clic

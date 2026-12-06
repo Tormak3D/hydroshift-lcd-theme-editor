@@ -8,7 +8,7 @@
 
   var state = {
     dir: null, theme: null, files: [], ga2vMedia: [], fonts: [],
-    sel: null, dirty: false, undo: [], redo: [], inst: null
+    sel: null, selRule: null, forced: {}, dirty: false, undo: [], redo: [], inst: null
   };
 
   // ---------------------------------------------------------------- utils
@@ -75,7 +75,7 @@
   }
 
   // ---------------------------------------------------------------- history / dirty
-  function snapshot() { return JSON.stringify({ theme: state.theme, sel: state.sel }); }
+  function snapshot() { return JSON.stringify({ theme: state.theme, sel: state.sel, selRule: state.selRule }); }
   var lastSnap = null;
   function commit() {
     var snap = snapshot();
@@ -88,7 +88,11 @@
   }
   function restore(snap) {
     var o = JSON.parse(snap);
-    state.theme = o.theme; state.sel = o.sel;
+    state.theme = o.theme; state.sel = o.sel; state.selRule = o.selRule || null;
+    var ids = {};
+    (state.theme.rules || []).forEach(function (r) { ids[r.id] = 1; });
+    Object.keys(state.forced).forEach(function (k) { if (!ids[k]) delete state.forced[k]; });
+    if (state.inst) state.inst.forced = Object.assign({}, state.forced);
     lastSnap = snap;
     rebuild();
     setDirty(true);
@@ -110,12 +114,12 @@
     if (!state.inst) state.inst = HSEngine.create($('screen'), state.theme, { resolve: resolve });
     else state.inst.setTheme(state.theme);
     state.inst.update(sensorPayload());
-    renderLayers(); renderProps(); renderOverlay();
+    renderLayers(); renderRules(); renderProps(); renderOverlay();
   }
   function refresh() {
     // property change on existing objects
-    if (state.inst) { state.inst.background.apply(state.theme.background); state.inst.refresh(); }
-    renderOverlay(); renderLayers();
+    if (state.inst) state.inst.refresh();
+    renderOverlay(); renderLayers(); renderRules();
   }
 
   // ---------------------------------------------------------------- sensors simulation
@@ -152,7 +156,7 @@
       pushSensors();
     }, 1000);
   }
-  function pushSensors() { if (state.inst) state.inst.update(sensorPayload()); }
+  function pushSensors() { if (state.inst) { state.inst.update(sensorPayload()); updateRuleDots(); } }
 
   // ---------------------------------------------------------------- stage: selection, drag, resize
   function zoom() { return parseFloat($('zoomSel').value) || 1; }
@@ -281,8 +285,8 @@
   }
 
   function select(id) {
-    state.sel = id;
-    renderLayers(); renderProps(); renderOverlay();
+    state.sel = id; state.selRule = null;
+    renderLayers(); renderRules(); renderProps(); renderOverlay();
   }
 
   // ---------------------------------------------------------------- element operations
@@ -426,7 +430,7 @@
       case 'range': {
         var out = el('span', { class: 'val', text: String(val) });
         var r = el('input', { type: 'range', min: f.min, max: f.max, step: f.step, value: val });
-        r.addEventListener('input', function () { out.textContent = r.value; set(+r.value === f.def ? undefined : +r.value); });
+        r.addEventListener('input', function () { out.textContent = r.value; set(+r.value === f.def && !f.explicit ? undefined : +r.value); });
         r.addEventListener('change', done);
         wrap.append(labelEl, el('div', { class: 'row' }, [r, out])); break;
       }
@@ -445,7 +449,7 @@
       case 'check': {
         var c = el('input', { type: 'checkbox' }); c.checked = val !== false && val !== undefined ? !!val : false;
         if (val === undefined && f.def !== undefined) c.checked = !!f.def;
-        c.addEventListener('change', function () { set(c.checked === !!f.def ? undefined : c.checked); done(); });
+        c.addEventListener('change', function () { set(c.checked === !!f.def && !f.explicit ? undefined : c.checked); done(); });
         wrap.append(el('label', null, [c, f.label])); break;
       }
       case 'color': {
@@ -564,10 +568,14 @@
     var box = $('props'), title = $('propsTitle');
     box.innerHTML = ''; title.innerHTML = '';
     if (!state.theme) return;
+    var rule = selectedRule();
+    if (rule) { renderRuleEditor(rule, box, title); return; }
     var e = selected();
     if (!e) {
       title.append('Thème', el('small', { text: state.dir }));
       renderGroups(S.BACKGROUND, null);
+      box.appendChild(bindingsGroup(targetObj({ target: 'bg' }), bindableProps('@background'),
+        'Liaisons du fond', 'Ex. : la teinte de la vidéo suit la température du CPU.'));
       box.appendChild(el('div', { class: 'hint', text: 'Clique sur un élément de l\'écran pour le modifier. Glisser = déplacer, poignées = redimensionner (Maj = garder les proportions), flèches = 1 px (Maj = 10 px).' }));
       return;
     }
@@ -575,6 +583,299 @@
     title.append(elementName(e), el('small', { text: t ? t.label : e.type }));
     renderGroups([{ title: 'Calque', fields: [{ key: 'name', label: 'Nom du calque', kind: 'text', placeholder: elementName(Object.assign({}, e, { name: undefined })) }] }]
       .concat(t ? t.groups : []), e);
+    box.appendChild(bindingsGroup(e, bindableProps(e.id), 'Liaisons capteur',
+      'Une propriété suit un capteur en continu. Ex. : l\'opacité passe de 0,2 à 1 quand la charge GPU monte.'));
+    var used = (state.theme.rules || []).filter(function (r) { return (r.actions || []).some(function (a) { return a.target === e.id; }); });
+    if (used.length) {
+      var lst = el('div', { class: 'fields' });
+      used.forEach(function (r) { lst.appendChild(el('button', { class: 'linkbtn', text: '⚡ ' + (r.name || 'Règle'), onclick: function () { selectRule(r.id); } })); });
+      box.appendChild(el('div', { class: 'group' }, [el('h3', { text: 'Règles qui modifient ce calque' }), lst]));
+    }
+  }
+
+  // ---------------------------------------------------------------- dynamic rules
+  // theme.rules: when the conditions hold (with hysteresis), the actions override element / background properties.
+  var OPS = [['>=', '≥'], ['>', '>'], ['<=', '≤'], ['<', '<']];
+  var COMMON_PROPS = [
+    { key: 'hidden', label: 'Masqué', kind: 'check' },
+    { key: 'blink', label: 'Clignote', kind: 'check' },
+    { key: 'blinkSpeed', label: 'Période du clignotement (s)', kind: 'number', step: 0.1, def: 0.8 }];
+  var BG_TARGET = '@background';
+
+  function selectedRule() {
+    if (!state.theme || !state.selRule) return null;
+    return (state.theme.rules || []).find(function (r) { return r.id === state.selRule; }) || null;
+  }
+  function findEl(id) { return state.theme.elements.find(function (e) { return e.id === id; }) || null; }
+  function sensorLabel(k) { return (S.SENSORS.find(function (s) { return s[0] === k; }) || [k, k])[1]; }
+
+  // Properties a rule can change on a target, from the editor schema
+  function propCatalog(target) {
+    var out = [], seen = {};
+    function add(f, key, group) {
+      if (seen[key] || f.kind === 'zones' || f.kind === 'colors') return;
+      seen[key] = 1;
+      var c = Object.assign({}, f, { key: key, group: group });
+      delete c.target; delete c.showIf; delete c.half;
+      out.push(c);
+    }
+    if (target === BG_TARGET) {
+      S.BACKGROUND.forEach(function (g) { g.fields.forEach(function (f) {
+        if (f.target === 'bg') add(f, f.key, g.title);
+        else if (f.target === 'filter') add(f, 'filter.' + f.key, g.title);
+      }); });
+      return out;
+    }
+    var e = findEl(target), t = e && S.TYPES[e.type];
+    if (!t) return out;
+    t.groups.forEach(function (g) { g.fields.forEach(function (f) { add(f, f.key, g.title); }); });
+    COMMON_PROPS.forEach(function (f) { if (e.type !== 'indicator' || f.key === 'hidden') add(f, f.key, 'Effets'); });
+    return out;
+  }
+  function bindableProps(target) {
+    return propCatalog(target).filter(function (f) { return (f.kind === 'number' || f.kind === 'range' || f.kind === 'color') && f.key !== 'blinkSpeed'; });
+  }
+  function baseValue(target, key, f) {
+    var o = target === BG_TARGET ? (state.theme.background || {}) : findEl(target) || {};
+    var parts = key.split('.');
+    for (var i = 0; i < parts.length && o !== undefined && o !== null; i++) o = o[parts[i]];
+    if (o === undefined || o === null) o = f ? f.def : undefined;
+    if (o === undefined && f && f.kind === 'check') o = false;
+    return o === undefined ? undefined : clone(o);
+  }
+  function targetOptions() {
+    return [[BG_TARGET, '🖼 Fond']].concat(state.theme.elements.slice().reverse().map(function (e) {
+      return [e.id, ((S.TYPES[e.type] || {}).icon || '') + ' ' + elementName(e)];
+    }));
+  }
+  function mkSelect(options, value, onchange, cls) {
+    var sel = el('select', { class: cls });
+    var found = false;
+    options.forEach(function (o) {
+      var op = el('option', { value: o[0], text: o[1] });
+      if (String(o[0]) === String(value)) { op.selected = true; found = true; }
+      sel.appendChild(op);
+    });
+    if (!found && value !== undefined) { var x = el('option', { value: value, text: value + ' (introuvable)' }); x.selected = true; sel.appendChild(x); }
+    sel.addEventListener('change', function () { onchange(sel.value); });
+    return sel;
+  }
+  function mkNumber(value, oninput, ph) {
+    var n = el('input', { type: 'number', value: value === undefined ? '' : value, step: 'any', placeholder: ph || '' });
+    n.addEventListener('input', function () { oninput(n.value === '' ? undefined : +n.value); refresh(); });
+    n.addEventListener('change', commit);
+    return n;
+  }
+  function uniqueRuleId() {
+    var ids = {}, n = 1;
+    (state.theme.rules || []).forEach(function (r) { ids[r.id] = 1; });
+    while (ids['rule' + n]) n++;
+    return 'rule' + n;
+  }
+  function addRule() {
+    var rules = state.theme.rules || (state.theme.rules = []);
+    var id = uniqueRuleId();
+    var first = state.theme.elements[state.theme.elements.length - 1];
+    var r = { id: id, name: 'Alerte ' + (rules.length + 1), match: 'all', hysteresis: 2,
+      when: [{ sensor: 'CPUTemperature', op: '>=', value: 85 }], actions: [] };
+    if (first) r.actions.push(newAction(first.id));
+    rules.push(r);
+    selectRule(id); refresh(); commit();
+  }
+  function newAction(target) {
+    var cat = propCatalog(target);
+    var pref = ['color', 'needleColor', 'pointerColor', 'onColor', 'faceBorder', 'borderColor', 'filter.hue'];
+    var f = cat.find(function (c) { return pref.indexOf(c.key) >= 0; }) || cat[0];
+    var a = { target: target, prop: f ? f.key : 'opacity' };
+    a.value = f && f.kind === 'color' ? '#ff3b3b' : f && f.key === 'filter.hue' ? 300 : baseValue(target, a.prop, f);
+    return a;
+  }
+  function deleteRule(id) {
+    var rules = state.theme.rules || [];
+    var i = rules.findIndex(function (r) { return r.id === id; });
+    if (i < 0 || !confirm('Supprimer la règle « ' + (rules[i].name || id) + ' » ?')) return;
+    rules.splice(i, 1);
+    if (!rules.length) delete state.theme.rules;
+    delete state.forced[id];
+    if (state.inst) state.inst.setForcedRules(state.forced);
+    state.selRule = null; refresh(); renderProps(); commit();
+  }
+  function selectRule(id) {
+    state.selRule = id; state.sel = null;
+    renderLayers(); renderRules(); renderProps(); renderOverlay();
+  }
+  function toggleForce(id) {
+    if (state.forced[id]) delete state.forced[id]; else state.forced[id] = true;
+    if (state.inst) state.inst.setForcedRules(state.forced);
+    renderRules(); renderOverlay();
+    if (state.selRule === id) renderProps();
+  }
+  function renderRules() {
+    var box = $('rules');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!state.theme) return;
+    var rules = state.theme.rules || [];
+    if (!rules.length) { box.appendChild(el('div', { class: 'empty', text: 'Aucune règle. Une règle change l\'apparence quand un capteur passe un seuil.' })); return; }
+    rules.forEach(function (r) {
+      var forced = !!state.forced[r.id];
+      var row = el('div', { class: 'layer rule' + (state.selRule === r.id ? ' sel' : '') + (r.enabled === false ? ' hidden' : ''),
+        onclick: function () { selectRule(r.id); } }, [
+        el('span', { class: 'dot', title: 'Voyant : allumé quand les capteurs déclenchent la règle' }),
+        el('span', { class: 'nm', text: r.name || r.id }),
+        el('button', { class: 'test' + (forced ? ' on' : ''), text: 'Tester', title: 'Forcer la règle dans l\'aperçu (n\'est pas enregistré)',
+          onclick: function (ev) { ev.stopPropagation(); toggleForce(r.id); } })]);
+      row.dataset.rule = r.id;
+      box.appendChild(row);
+    });
+    updateRuleDots();
+  }
+  function updateRuleDots() {
+    var box = $('rules');
+    if (!box || !state.inst) return;
+    var st = state.inst.ruleStates();
+    box.querySelectorAll('.rule').forEach(function (row) { row.querySelector('.dot').classList.toggle('on', !!st[row.dataset.rule]); });
+  }
+
+  function renderRuleEditor(r, box, title) {
+    title.append('⚡ ' + (r.name || r.id), el('small', { text: 'règle dynamique' }));
+    var g = function (t, kids, hint) {
+      var f = el('div', { class: 'fields' }, kids);
+      if (hint) f.appendChild(el('div', { class: 'hint', text: hint }));
+      box.appendChild(el('div', { class: 'group' }, [el('h3', { text: t }), f]));
+    };
+    var nameF = fieldEl({ key: 'name', label: 'Nom', kind: 'text' }, r);
+    nameF.querySelector('input').addEventListener('change', function () { renderProps(); });
+    g('Règle', [nameF, fieldEl({ key: 'enabled', label: 'Activée', kind: 'check', def: true }, r),
+      el('div', { class: 'row' }, [
+        el('button', { class: 'test' + (state.forced[r.id] ? ' on' : ''), text: state.forced[r.id] ? 'Test en cours (cliquer pour arrêter)' : 'Tester dans l\'aperçu',
+          onclick: function () { toggleForce(r.id); } }),
+        el('button', { text: 'Supprimer', onclick: function () { deleteRule(r.id); } })])]);
+
+    // conditions
+    var when = r.when || (r.when = []);
+    var ck = [];
+    if (when.length > 1) {
+      ck.push(el('div', { class: 'field' }, [el('label', { text: 'Déclencher quand' }),
+        mkSelect([['all', 'toutes les conditions sont vraies'], ['any', 'au moins une condition est vraie']], r.match || 'all',
+          function (v) { r.match = v; refresh(); commit(); })]));
+    }
+    when.forEach(function (c, i) {
+      var unit = (SIM[c.sensor] || {}).unit || '';
+      ck.push(el('div', { class: 'action' }, [
+        el('div', { class: 'row' }, [
+          mkSelect(S.SENSORS, c.sensor, function (v) { c.sensor = v; refresh(); commit(); renderProps(); }),
+          el('button', { class: 'clear', text: '✕', title: 'Retirer la condition', onclick: function () { when.splice(i, 1); refresh(); commit(); renderProps(); } })]),
+        el('div', { class: 'row cond' }, [
+          mkSelect(OPS, c.op || '>=', function (v) { c.op = v; refresh(); commit(); }, 'op'),
+          mkNumber(c.value, function (v) { c.value = v; }),
+          el('span', { class: 'arrow', text: unit })])]));
+    });
+    ck.push(el('button', { text: '+ condition', onclick: function () {
+      var last = when[when.length - 1];
+      when.push(last ? clone(last) : { sensor: 'CPUTemperature', op: '>=', value: 85 });
+      refresh(); commit(); renderProps();
+    } }));
+    var hy = el('div', { class: 'field half' }, [el('label', { text: 'Hystérésis' }), mkNumber(r.hysteresis, function (v) { r.hysteresis = v; }, '0')]);
+    ck.push(hy);
+    g('Condition', ck, 'Hystérésis : une fois active, la règle reste active jusqu\'à ce que la valeur repasse le seuil de cette marge (ex. allumée à 85, éteinte sous 83). Évite le clignotement autour du seuil.');
+
+    // actions
+    var acts = r.actions || (r.actions = []);
+    var ak = [];
+    acts.forEach(function (a, i) {
+      var cat = propCatalog(a.target);
+      var f = cat.find(function (c) { return c.key === a.prop; });
+      var groups = {};
+      cat.forEach(function (c) { (groups[c.group] = groups[c.group] || []).push(c); });
+      var propSel = el('select');
+      Object.keys(groups).forEach(function (gn) {
+        var og = el('optgroup', { label: gn });
+        groups[gn].forEach(function (c) { og.appendChild(el('option', { value: c.key, text: c.label })); });
+        propSel.appendChild(og);
+      });
+      if (!f && a.prop) propSel.appendChild(el('option', { value: a.prop, text: a.prop }));
+      propSel.value = a.prop;
+      propSel.addEventListener('change', function () {
+        a.prop = propSel.value;
+        var nf = cat.find(function (c) { return c.key === a.prop; });
+        a.value = baseValue(a.target, a.prop, nf);
+        refresh(); commit(); renderProps();
+      });
+      var head = el('div', { class: 'row' }, [
+        mkSelect(targetOptions(), a.target, function (v) { acts[i] = newAction(v); refresh(); commit(); renderProps(); }),
+        el('button', { class: 'clear', text: '✕', title: 'Retirer l\'action', onclick: function () { acts.splice(i, 1); refresh(); commit(); renderProps(); } })]);
+      var card = el('div', { class: 'action' }, [head, el('div', { class: 'row' }, [el('span', { class: 'arrow', text: '→' }), propSel])]);
+      if (f) {
+        var vf = Object.assign({}, f, { key: 'value', label: f.kind === 'check' ? 'Oui' : 'devient', explicit: true });
+        if (vf.kind === 'number') vf.optional = false;
+        card.appendChild(fieldEl(vf, a));
+      }
+      ak.push(card);
+    });
+    ak.push(el('button', { text: '+ action', onclick: function () {
+      var last = acts[acts.length - 1];
+      var tgt = last ? last.target : (state.theme.elements.length ? state.theme.elements[state.theme.elements.length - 1].id : BG_TARGET);
+      acts.push(newAction(tgt)); refresh(); commit(); renderProps();
+    } }));
+    g('Quand la règle est active', ak, 'Les propriétés choisies remplacent les valeurs normales tant que la règle est active. Si plusieurs règles changent la même propriété, la dernière de la liste l\'emporte.');
+  }
+
+  // Continuous bindings: [{ prop, sensor, in: [min, max], out: [from, to] }]
+  function bindingsGroup(owner, catalog, titleText, hintText) {
+    var list = owner.bindings || [];
+    var fields = el('div', { class: 'fields' });
+    var save = function (structural) {
+      if (list.length) owner.bindings = list; else delete owner.bindings;
+      refresh();
+      if (structural) { commit(); renderProps(); }
+    };
+    list.forEach(function (b, i) {
+      var f = catalog.find(function (c) { return c.key === b.prop; });
+      var isColor = f && f.kind === 'color';
+      var card = el('div', { class: 'action' });
+      card.appendChild(el('div', { class: 'row' }, [
+        mkSelect(catalog.map(function (c) { return [c.key, c.label]; }), b.prop, function (v) {
+          var nf = catalog.find(function (c) { return c.key === v; });
+          b.prop = v; b.out = defaultOut(owner, nf); save(true);
+        }),
+        el('button', { class: 'clear', text: '✕', title: 'Retirer la liaison', onclick: function () { list.splice(i, 1); save(true); } })]));
+      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: 'suit' }),
+        mkSelect(S.SENSORS, b.sensor, function (v) { b.sensor = v; b['in'] = (S.SENSOR_RANGE[v] || [0, 100]).slice(); save(true); })]));
+      var inn = b['in'] || (b['in'] = [0, 100]);
+      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: 'de' }),
+        mkNumber(inn[0], function (v) { inn[0] = v === undefined ? 0 : v; }), el('span', { class: 'arrow', text: 'à' }),
+        mkNumber(inn[1], function (v) { inn[1] = v === undefined ? 100 : v; })]));
+      var out = b.out || (b.out = defaultOut(owner, f));
+      var outEl = function (k) {
+        if (isColor) {
+          var ci = colorInput(out[k], function (v) { out[k] = v; refresh(); }, commit);
+          return el('div', { class: 'row grow' }, [ci.pick, ci.txt]);
+        }
+        return mkNumber(out[k], function (v) { out[k] = v === undefined ? 0 : v; });
+      };
+      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: '→' }), outEl(0), el('span', { class: 'arrow', text: 'à' }), outEl(1)]));
+      fields.appendChild(card);
+    });
+    fields.appendChild(el('button', { text: '+ liaison', disabled: catalog.length ? undefined : 'disabled', onclick: function () {
+      var f = catalog.find(function (c) { return c.key === 'opacity'; }) || catalog.find(function (c) { return c.key === 'filter.hue'; }) || catalog[0];
+      var sensor = owner.sensor || 'CPUTemperature';
+      list.push({ prop: f.key, sensor: sensor, 'in': (S.SENSOR_RANGE[sensor] || [0, 100]).slice(), out: defaultOut(owner, f) });
+      save(true);
+    } }));
+    if (hintText) fields.appendChild(el('div', { class: 'hint', text: hintText }));
+    return el('div', { class: 'group' }, [el('h3', { text: titleText }), fields]);
+  }
+  function defaultOut(owner, f) {
+    if (!f) return [0, 1];
+    if (f.kind === 'color') return ['#36c5ff', '#ff3b3b'];
+    if (f.key === 'opacity') return [0.2, 1];
+    if (f.key === 'filter.hue') return [0, 300];
+    if (f.min !== undefined && f.max !== undefined) return [f.min, f.max];
+    var parts = f.key.split('.'), o = owner;
+    for (var i = 0; i < parts.length && o; i++) o = o[parts[i]];
+    var base = typeof o === 'number' ? o : (typeof f.def === 'number' ? f.def : 0);
+    return [base, base + (f.key === 'rotate' ? 360 : 50)];
   }
 
   // ---------------------------------------------------------------- files
@@ -614,7 +915,7 @@
   }
   function loadTheme(dir) {
     return api('GET', '/api/themes/' + dir).then(function (res) {
-      state.dir = dir; state.theme = res.theme; state.files = res.files; state.sel = null;
+      state.dir = dir; state.theme = res.theme; state.files = res.files; state.sel = null; state.selRule = null; state.forced = {};
       state.theme.elements = state.theme.elements || [];
       state.theme.elements.forEach(function (e, i) { if (!e.id) e.id = e.type + '_' + i; });
       state.undo = []; state.redo = []; lastSnap = snapshot();
@@ -655,7 +956,7 @@
     if (ctrl && ev.key.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
     if (ctrl && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
     if (ctrl && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicateSel(); return; }
-    if (ev.key === 'Delete' || ev.key === 'Backspace') { if (selected()) { ev.preventDefault(); deleteSel(); } return; }
+    if (ev.key === 'Delete' || ev.key === 'Backspace') { if (selected()) { ev.preventDefault(); deleteSel(); } else if (selectedRule()) { ev.preventDefault(); deleteRule(state.selRule); } return; }
     if (ev.key === 'Escape') { select(null); return; }
     if (ev.key === 'F2' && selected()) { ev.preventDefault(); startRename(selected()); return; }
     var step = ev.shiftKey ? 10 : 1;
@@ -696,6 +997,7 @@
     $('btnDown').onclick = function () { moveSel(-1); };
     $('btnCopy').onclick = duplicateSel;
     $('btnDel').onclick = deleteSel;
+    $('btnAddRule').onclick = function () { if (state.theme) addRule(); };
     $('themeSel').addEventListener('change', function () {
       var d = $('themeSel').value;
       if (!confirmLeave()) { $('themeSel').value = state.dir; return; }

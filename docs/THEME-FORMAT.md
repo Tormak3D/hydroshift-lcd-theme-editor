@@ -135,5 +135,48 @@ Cadre décoratif : `fill`, `borderWidth`, `borderColor`, `radius`, `blur` (flou 
 ### `image`
 `src`, `fit`.
 
-## Prévu (étape 3)
-`rules` (changements par seuil, avec hystérésis) et liaisons continues (une propriété qui suit un capteur).
+## Effets communs
+Tous les éléments (sauf `indicator`, qui a son propre clignotement) : `blink` (clignote), `blinkSpeed` (période en s).
+Surtout utiles comme actions de règles.
+
+## Règles dynamiques (`rules`)
+Au niveau du thème. Quand les conditions sont vraies, les actions remplacent des propriétés d'éléments
+ou du fond ; quand elles redeviennent fausses, tout revient à la normale.
+
+```json
+"rules": [
+  { "id": "rule1", "name": "Surchauffe CPU", "enabled": true,
+    "match": "all", "hysteresis": 3,
+    "when": [ { "sensor": "CPUTemperature", "op": ">=", "value": 85 } ],
+    "actions": [
+      { "target": "status", "prop": "text", "value": "⚠ SURCHAUFFE" },
+      { "target": "status", "prop": "blink", "value": true },
+      { "target": "@background", "prop": "src", "value": "alerte.mp4" },
+      { "target": "@background", "prop": "filter.hue", "value": 300 }
+    ] }
+]
+```
+
+| Champ | Rôle |
+|---|---|
+| `when` | Conditions : `sensor`, `op` (`>=`, `>`, `<=`, `<`), `value`. |
+| `match` | `all` (toutes vraies, défaut) ou `any` (au moins une). |
+| `hysteresis` | Marge de retour : active à 85, la règle ne s'éteint que sous 85 − 3 = 82. Évite le clignotement autour du seuil. |
+| `actions` | `target` = `id` d'un élément ou `@background` ; `prop` = nom de propriété (chemin pointé possible : `filter.hue`) ; `value`. |
+| `enabled` | `false` pour désactiver la règle sans la supprimer. |
+
+Si plusieurs règles actives changent la même propriété, la dernière de la liste l'emporte.
+Pour le fond, changer seulement `src` suffit : le type (image / vidéo) se déduit de l'extension.
+
+## Liaisons continues (`bindings`)
+Sur un élément ou sur `background` : une propriété suit un capteur en continu, par interpolation linéaire.
+
+```json
+"bindings": [
+  { "prop": "opacity", "sensor": "GPULoad", "in": [0, 100], "out": [0.2, 1] },
+  { "prop": "color", "sensor": "CPUTemperature", "in": [35, 95], "out": ["#36c5ff", "#ff3b3b"] }
+]
+```
+
+`out` accepte des nombres ou deux couleurs (dégradé). Les valeurs hors de `in` sont bornées.
+Les règles actives l'emportent sur les liaisons.

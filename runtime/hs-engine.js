@@ -790,6 +790,9 @@
   Background.prototype.apply = function (bg) {
     bg = bg || { type: 'color', color: '#000' };
     var type = bg.type === 'gif' ? 'image' : bg.type;
+    // the file decides when its extension is known (a rule may swap only "src")
+    if (bg.src && /\.(mp4|webm)(\?|$)/i.test(bg.src)) type = 'video';
+    else if (bg.src && /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(bg.src)) type = 'image';
     var url = bg.src ? this.ctx.resolve(bg.src) : '';
     var key = type + '|' + url;
     if (key !== this.key) {
@@ -820,6 +823,63 @@
     if (this.node && this.node.tagName === 'VIDEO') { if (on) this.node.play().catch(function () {}); else this.node.pause(); }
   };
 
+  // ---------- dynamic rules & continuous bindings ----------
+  // theme.rules: [{ id, name, enabled, match: 'all'|'any', hysteresis,
+  //                 when: [{ sensor, op: '>='|'>'|'<='|'<', value }],
+  //                 actions: [{ target: '<element id>'|'@background', prop: 'color'|'filter.hue'|..., value }] }]
+  // element.bindings / background.bindings: [{ prop, sensor, in: [min, max], out: [from, to] }] (numbers or colours)
+  function condHolds(c, v, wasOn, hy) {
+    if (v === null || c.value === undefined || c.value === null || c.value === '') return false;
+    var t = +c.value, h = wasOn ? hy : 0;   // once on, the rule stays on until the value is back past the threshold by hy
+    switch (c.op) {
+      case '<=': return v <= t + h;
+      case '<': return v < t + h;
+      case '>': return v > t - h;
+      default: return v >= t - h;
+    }
+  }
+  function parseColor(c) {
+    if (typeof c !== 'string') return null;
+    var m = c.match(/^#([0-9a-f]{3,8})$/i);
+    if (m) {
+      var x = m[1];
+      if (x.length === 3 || x.length === 4) x = x.split('').map(function (ch) { return ch + ch; }).join('');
+      return [parseInt(x.slice(0, 2), 16), parseInt(x.slice(2, 4), 16), parseInt(x.slice(4, 6), 16), x.length === 8 ? parseInt(x.slice(6, 8), 16) / 255 : 1];
+    }
+    m = c.match(/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?/i);
+    return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null;
+  }
+  function lerpValue(a, b, t) {
+    if (typeof a === 'number' && typeof b === 'number') return a + (b - a) * t;
+    var ca = parseColor(a), cb = parseColor(b);
+    if (ca && cb) {
+      var r = [0, 1, 2].map(function (i) { return Math.round(ca[i] + (cb[i] - ca[i]) * t); });
+      return 'rgba(' + r.join(',') + ',' + Math.round((ca[3] + (cb[3] - ca[3]) * t) * 1000) / 1000 + ')';
+    }
+    return t < 0.5 ? a : b;
+  }
+  function setPath(obj, path, value) {
+    var parts = String(path).split('.');
+    var o = obj;
+    for (var i = 0; i < parts.length - 1; i++) {
+      o[parts[i]] = Object.assign({}, o[parts[i]] || {});   // copy-on-write: never touch the theme itself
+      o = o[parts[i]];
+    }
+    o[parts[parts.length - 1]] = value;
+  }
+  function withDynamics(base, sets, bindings, sensors) {
+    if (!(sets && sets.length) && !(bindings && bindings.length)) return base;
+    var p = Object.assign({}, base);
+    (bindings || []).forEach(function (b) {
+      var v = sensorNumber(sensors, b.sensor);
+      if (v === null || !b.prop || !b.out || b.out.length < 2) return;
+      var inn = b['in'] || [0, 100];
+      setPath(p, b.prop, lerpValue(b.out[0], b.out[1], ratio(v, +inn[0], +inn[1])));
+    });
+    (sets || []).forEach(function (kv) { setPath(p, kv[0], kv[1]); });   // rules win over bindings
+    return p;
+  }
+
   // ---------- instance ----------
   function Instance(container, theme, opts) {
     opts = opts || {};
@@ -833,6 +893,9 @@
     this.elLayer = h('div', { position: 'absolute', inset: '0' }, this.root);
     this.background = new Background(this.bgLayer, this.ctx);
     this.nodes = [];
+    this.ruleState = {};      // rule id -> active (from sensors)
+    this.forced = {};         // rule id -> true: forced on (editor preview)
+    this.overrides = {};
     this.render();
     var self = this;
     this.timer = setInterval(function () { self.tick(); }, 1000);
@@ -857,15 +920,50 @@
     this.refresh();
   };
 
+  Instance.prototype.evalRules = function () {
+    var rules = (this.theme && this.theme.rules) || [], sensors = this.sensors, st = this.ruleState, forced = this.forced;
+    var ov = {}, seen = {};
+    rules.forEach(function (r, i) {
+      var id = r.id || ('rule' + i);
+      seen[id] = 1;
+      var conds = r.when || [], on = false;
+      if (r.enabled !== false && conds.length) {
+        var hy = Math.abs(+pick(r.hysteresis, 0)) || 0, was = !!st[id];
+        var res = conds.map(function (c) { return condHolds(c, sensorNumber(sensors, c.sensor), was, hy); });
+        on = r.match === 'any' ? res.indexOf(true) >= 0 : res.indexOf(false) < 0;
+      }
+      st[id] = on;
+      if (!(on || forced[id])) return;
+      (r.actions || []).forEach(function (a) {
+        if (!a.target || !a.prop) return;
+        (ov[a.target] = ov[a.target] || []).push([a.prop, a.value]);
+      });
+    });
+    for (var k in st) if (!seen[k]) delete st[k];
+    this.overrides = ov;
+  };
+
+  Instance.prototype.effective = function (el) {
+    return withDynamics(el, this.overrides[el.id], el.bindings, this.sensors);
+  };
+
   Instance.prototype.refresh = function () {
+    this.evalRules();
+    var bg = (this.theme && this.theme.background) || null;
+    this.background.apply(bg ? withDynamics(bg, this.overrides['@background'], bg.bindings, this.sensors) : bg);
     for (var i = 0; i < this.nodes.length; i++) {
-      var it = this.nodes[i], p = it.el;
+      var it = this.nodes[i], p = this.effective(it.el);
       var st = it.node.style;
       st.left = pick(p.x, 0) + 'px'; st.top = pick(p.y, 0) + 'px';
       st.width = pick(p.w, 100) + 'px'; st.height = pick(p.h, 40) + 'px';
       st.opacity = pick(p.opacity, 1);
       st.transform = p.rotate ? 'rotate(' + p.rotate + 'deg)' : '';
+      st.transition = it.el.bindings && it.el.bindings.length ? 'opacity .8s ease, transform .9s ease' : '';
       st.display = p.hidden ? 'none' : it.display;
+      if (it.el.type !== 'indicator') {   // the indicator has its own "blink when lit"
+        if (p.blink) { ensureBlinkStyle(); st.animation = 'hs-blink ' + pick(p.blinkSpeed, 0.8) + 's linear infinite'; }
+        else st.animation = '';
+      }
       it.type.update(it.node, p, this.sensors, this.ctx);
     }
   };
@@ -879,11 +977,14 @@
   Instance.prototype.tick = function () {
     for (var i = 0; i < this.nodes.length; i++) {
       var it = this.nodes[i];
-      if (it.type.ticks) it.type.update(it.node, it.el, this.sensors, this.ctx);
+      if (it.type.ticks) it.type.update(it.node, this.effective(it.el), this.sensors, this.ctx);
     }
   };
 
   Instance.prototype.setTheme = function (theme) { this.theme = theme; this.render(); };
+  // Editor helpers: which rules are active from the sensors, and force some on for preview
+  Instance.prototype.ruleStates = function () { return Object.assign({}, this.ruleState); };
+  Instance.prototype.setForcedRules = function (ids) { this.forced = Object.assign({}, ids || {}); this.refresh(); };
 
   Instance.prototype.setVisible = function (on) {
     this.root.style.display = on ? '' : 'none';
@@ -896,7 +997,7 @@
   };
 
   global.HSEngine = {
-    version: '0.1.0',
+    version: '0.2.0',
     SIZE: SIZE,
     TYPES: TYPES,
     formatClock: formatClock,

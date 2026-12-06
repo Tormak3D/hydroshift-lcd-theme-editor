@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "id": "reactor",
+  "name": "Reactor (règles dynamiques)",
+  "slot": null,
+  "background": {
+    "type": "color", "color": "#050a14",
+    "bindings": [{ "prop": "color", "sensor": "CPUTemperature", "in": [35, 95], "out": ["#050a14", "#2a0505"] }]
+  },
+  "elements": [
+    { "id": "frame", "name": "Anneau extérieur", "type": "panel", "x": 10, "y": 10, "w": 460, "h": 460, "radius": 230,
+      "fill": "rgba(255,255,255,0.02)", "borderWidth": 3, "borderColor": "#36c5ff" },
+    { "id": "turbine", "name": "Turbine (tourne avec la pompe)", "type": "ring", "x": 50, "y": 50, "w": 380, "h": 380,
+      "sensor": "PumpRPM", "min": 0, "max": 3200, "sweep": 360, "thickness": 10, "segments": 36, "segmentGap": 4, "cap": "butt",
+      "color": "#36c5ff", "trackColor": "rgba(255,255,255,0.06)", "showValue": false,
+      "bindings": [{ "prop": "rotate", "sensor": "PumpRPM", "in": [0, 3200], "out": [0, 180] }] },
+    { "id": "cpuRing", "name": "Température CPU", "type": "ring", "x": 110, "y": 105, "w": 260, "h": 260,
+      "sensor": "CPUTemperature", "min": 20, "max": 100, "sweep": 270, "thickness": 18, "color": "#36c5ff",
+      "zones": [{ "from": 70, "color": "#ffb02e" }, { "from": 85, "color": "#ff3b3b" }],
+      "label": "CPU", "valueSize": 64, "glow": "#36c5ff" },
+    { "id": "status", "name": "Statut", "type": "text", "x": 90, "y": 378, "w": 300, "h": 30,
+      "text": "SYSTEM NOMINAL", "size": 18, "color": "#36c5ff", "align": "center", "letterSpacing": 4, "glow": "#36c5ff" },
+    { "id": "load", "name": "Charge CPU", "type": "segments", "x": 150, "y": 418, "w": 180, "h": 12,
+      "sensor": "CPULoad", "count": 12, "gap": 3, "shape": "round", "color": "#36c5ff",
+      "zones": [{ "from": 75, "color": "#ffb02e" }, { "from": 90, "color": "#ff3b3b" }] },
+    { "id": "gpu", "name": "Température GPU", "type": "value", "x": 180, "y": 62, "w": 120, "h": 36,
+      "sensor": "GPUTemperature", "size": 22, "color": "#9fdcff", "label": "GPU", "labelColor": "#5f8fae" }
+  ],
+  "rules": [
+    { "id": "rule1", "name": "Surchauffe CPU", "match": "all", "hysteresis": 3,
+      "when": [{ "sensor": "CPUTemperature", "op": ">=", "value": 85 }],
+      "actions": [
+        { "target": "status", "prop": "text", "value": "⚠ SURCHAUFFE" },
+        { "target": "status", "prop": "color", "value": "#ff3b3b" },
+        { "target": "status", "prop": "glow", "value": "#ff3b3b" },
+        { "target": "status", "prop": "blink", "value": true },
+        { "target": "frame", "prop": "borderColor", "value": "#ff3b3b" },
+        { "target": "turbine", "prop": "color", "value": "#ff3b3b" },
+        { "target": "cpuRing", "prop": "glow", "value": "#ff3b3b" }
+      ] },
+    { "id": "rule2", "name": "Mode turbo (CPU ≥ 90 %)", "match": "all", "hysteresis": 5,
+      "when": [{ "sensor": "CPULoad", "op": ">=", "value": 90 }],
+      "actions": [
+        { "target": "load", "prop": "blink", "value": true },
+        { "target": "load", "prop": "blinkSpeed", "value": 0.4 },
+        { "target": "load", "prop": "glow", "value": true }
+      ] }
+  ]
+}
