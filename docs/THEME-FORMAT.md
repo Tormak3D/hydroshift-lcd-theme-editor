@@ -1,6 +1,6 @@
 # Format `theme.json` (version 1)
 
-Un thème est un dossier `themes/<id>/` contenant un `theme.json` et ses éventuels fichiers
+Un thème est un dossier `themes/<id>/` (tes thèmes, non versionnés ; les exemples versionnés sont dans `examples/`) contenant un `theme.json` et ses éventuels fichiers
 (images, GIF, vidéos). L'écran fait **480 × 480 px** ; toutes les positions sont en pixels,
 origine en haut à gauche.
 
@@ -61,14 +61,52 @@ L'unité vient de L-Connect (°C/°F selon tes réglages).
 Valeur d'un capteur. `sensor`, `decimals`, `showUnit`, `unit` (si absente), `unitSize`,
 `label`, `labelSize`, `labelColor`.
 
+### Zones de couleur (`zones`)
+Disponible sur `ring`, `bar`, `dial`, `segments`, `digital`, `graph` :
+`[{ "from": 70, "color": "#ffb02e" }, { "from": 85, "color": "#ff3b3b" }]`.
+À partir de chaque valeur `from`, la couleur remplace `color`. Pour les éléments découpés (LED,
+arc segmenté, graduations), chaque morceau prend la couleur de sa propre position : vert → jaune → rouge.
+
+### Animation (`animation`)
+`ring`, `bar`, `dial` : `spring` (dépasse légèrement puis revient, comme une aiguille), `smooth`, `none`.
+
 ### `ring` (jauge circulaire)
 `sensor`, `min`, `max`, `sweep` (angle couvert, 360 = cercle complet, 270 = jauge classique, 180 = demi-cercle),
-`startAngle` (optionnel), `thickness`, `cap` (`round`/`butt`), `color`, `trackColor`, `glow`,
+`direction` (`cw` gauche → droite, `ccw` miroir), `startAngle` (optionnel), `thickness`, `cap` (`round`/`butt`),
+`segments` (nombre de segments, 0 = arc continu), `segmentGap` (écart en degrés),
+`color`, `trackColor`, `glow`, `zones`, `animation`,
 centre : `showValue`, `valueSize`, `valueColor`, `textGlow`, `decimals`, `showUnit`, `unitSize`, `label`, `labelSize`, `labelColor`.
 
 ### `bar`
-`sensor`, `min`, `max`, `orientation` (`horizontal`/`vertical`), `color` ou `colors` (dégradé),
-`trackColor`, `radius`, `glow`.
+`sensor`, `min`, `max`, `orientation` (`horizontal`/`vertical`), `reverse` (remplit depuis la droite / le haut),
+`color` ou `colors` (dégradé), `zones` (couleur unie selon la valeur, remplace le dégradé),
+`trackColor`, `radius`, `glow`, `animation`.
+
+### `dial` (compteur à aiguille)
+- Capteur : `sensor`, `min`, `max`.
+- Cadran : `sweep` (défaut 240), `direction` (`cw` / `ccw` pour un compteur miroir), `startAngle`,
+  `faceColor`, `faceBorder`, `arcColor`, `arcWidth`, `zones` (arcs colorés sur le bord).
+- Graduations : `majorTicks` (8), `minorTicks` (subdivisions, 4), `tickLength`, `tickColor`, `zonesOnTicks`,
+  `showNumbers`, `numberSize`, `numberColor`, `numberDivisor` (ex. 100 pour afficher 32 au lieu de 3200), `font`.
+- Aiguille : `needleStyle` (`classic`, `triangle`, `line`, `thin`), `needleColor`, `needleLength` (0–1 du rayon),
+  `needleWidth`, `needleGlow`, `hubSize`, `hubColor`, `animation` (défaut `spring`).
+- Texte : `label`, `labelColor`, `labelSize`, `labelPosition` (−1…1 du rayon, négatif = au-dessus du centre),
+  `showValue`, `valueSize`, `valueColor` (suit les zones sauf si `valueZones: false`), `valuePosition`,
+  `decimals`, `showUnit`, `unitSize`, `textGlow`.
+
+### `segments` (barre LED)
+`sensor`, `min`, `max`, `count` (20), `gap` (px), `orientation`, `reverse`, `shape` (`rect`, `round`, `skew`),
+`radius`, `color`, `offColor` (LED éteintes), `zones`, `glow` (couleur, ou `true` = couleur de chaque LED).
+
+### `digital` (afficheur 7 segments)
+`sensor`, `digits` (3), `decimals`, `thickness`, `skew` (inclinaison en degrés), `color`, `offColor`
+(segments éteints visibles en fantôme), `zones`, `glow` (couleur ou `true`), `showUnit`, `unit`, `unitColor`,
+`font` (de l'unité), `align`.
+
+### `graph` (historique)
+`sensor`, `min`, `max`, `points` (nombre de mesures gardées, une par mise à jour des capteurs, ≈ 1 s),
+`style` (`area`, `line`, `bars`), `color`, `zones` (couleur selon la dernière valeur), `lineWidth`,
+`fillOpacity`, `barGap`, `gridColor`, `glow` (`true`/`false`).
 
 ### `panel`
 Cadre décoratif : `fill`, `borderWidth`, `borderColor`, `radius`, `blur` (flou de l'arrière-plan).

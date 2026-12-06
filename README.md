@@ -15,7 +15,8 @@ choisi dans `slot` est sélectionné. Détails : [docs/REVERSE-ENGINEERING.md](d
 | Dossier | Contenu |
 |---|---|
 | `runtime/` | `hs-engine.js` (rendu d'un thème), `hs-loader.js` (liaison avec la page L-Connect) |
-| `themes/` | Un dossier par thème : `theme.json` + fichiers (images, vidéos) |
+| `themes/` | Tes thèmes (non versionnés) : un dossier par thème, `theme.json` + fichiers (images, vidéos) |
+| `examples/` | Thèmes d'exemple versionnés, copiés une fois dans `themes/` au premier lancement de l'éditeur |
 | `scripts/` | `install.ps1`, `uninstall.ps1` (demandent les droits admin) |
 | `editor/` | L'éditeur visuel (servi par `tools/devserver.py`) |
 | `tools/` | `devserver.py` (serveur local de l'éditeur) + `preview.html` (aperçu simple) |
@@ -31,7 +32,8 @@ sur **Installer sur l'écran**.
 
 | Action | Comment |
 |---|---|
-| Ajouter un élément | Palette « Ajouter » (jauges, barres, valeur, texte, heure, date, cadre, image) |
+| Ajouter un élément | Palette « Ajouter » : compteurs à aiguille (normal ou miroir), compte-tours, barre LED « shift light », arc segmenté, afficheur 7 segments, graphique d'historique, jauges, barres, valeur, texte, heure, date, cadre, image |
+| Couleurs par seuil | Champ « Zones de couleur » : à partir de telle valeur, la jauge / l'aiguille / les LED changent de couleur |
 | Déplacer / redimensionner | Glisser l'élément / ses poignées (Maj = garder les proportions), flèches = 1 px (Maj = 10 px) |
 | Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
 | Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
@@ -59,5 +61,6 @@ Désinstaller :
 ## Feuille de route
 1. ✅ Format `theme.json` + moteur de rendu
 2. ✅ Éditeur visuel (placement à la souris, jauges, barres, textes, fonds, simulation des capteurs, installation)
+   - ✅ Jauges « tableau de bord » : compteurs à aiguille (sens normal / miroir), LED, 7 segments, graphique, zones de couleur
 3. Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
 4. Gestion de plusieurs thèmes et des emplacements, réinstallation en un clic

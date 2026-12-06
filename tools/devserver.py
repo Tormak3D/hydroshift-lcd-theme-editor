@@ -205,7 +205,33 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().do_GET()
 
 
+def seed_examples():
+    """Copy examples/<dir> into themes/ once (themes/ is the user's local, git-ignored workspace).
+    themes/.seeded remembers what was already offered, so a deleted example does not come back."""
+    examples = os.path.join(REPO, "examples")
+    seeded_file = os.path.join(THEMES, ".seeded")
+    os.makedirs(THEMES, exist_ok=True)
+    seeded = set()
+    if os.path.isfile(seeded_file):
+        with open(seeded_file, encoding="utf-8") as fh:
+            seeded = {l.strip() for l in fh if l.strip()}
+    added = []
+    for name in sorted(os.listdir(examples)) if os.path.isdir(examples) else []:
+        src = os.path.join(examples, name)
+        if name in seeded or not os.path.isfile(os.path.join(src, "theme.json")):
+            continue
+        dst = os.path.join(THEMES, name)
+        if not os.path.exists(dst):
+            shutil.copytree(src, dst)
+            print(f"Example theme added: themes/{name}", flush=True)
+        added.append(name)
+    if added:
+        with open(seeded_file, "a", encoding="utf-8") as fh:
+            fh.writelines(n + "\n" for n in added)
+
+
 def main():
+    seed_examples()
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--ga2v", default=DEFAULT_GA2V)

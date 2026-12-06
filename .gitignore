@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 backup/
 .claude/settings.local.json
+
+# Personal themes: created/edited in the editor, kept local.
+# Versioned example themes live in examples/ and are copied into themes/ on first launch.
+themes/*
+!themes/.gitkeep

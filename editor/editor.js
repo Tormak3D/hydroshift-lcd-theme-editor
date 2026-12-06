@@ -380,7 +380,7 @@
   }
 
   function hexOf(c) {
-    if (!c) return '#000000';
+    if (!c || typeof c !== 'string') return '#000000';
     if (/^#[0-9a-f]{6}/i.test(c)) return c.slice(0, 7);
     if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
     var m = c.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/i);
@@ -406,7 +406,7 @@
 
   function fieldEl(f, e) {
     var obj = targetObj(f, e);
-    var cur = obj[f.key];
+    var cur = obj[f.key] === null ? undefined : obj[f.key];
     var val = cur === undefined ? f.def : cur;
     var wrap = el('div', { class: 'field' + (f.half ? ' half' : '') + (f.kind === 'check' ? ' check' : '') });
     function set(v, structural) {
@@ -449,10 +449,15 @@
         wrap.append(el('label', null, [c, f.label])); break;
       }
       case 'color': {
-        var ci = colorInput(cur === undefined ? (f.optional ? '' : f.def) : cur, function (v) { set(v || undefined); }, done);
+        // f.auto: the value true means "same color as the element" (e.g. LED glow)
+        var isAuto = cur === true;
+        var ci = colorInput(isAuto || cur === undefined ? (f.optional ? '' : f.def) : String(cur), function (v) { set(v || undefined); }, done);
+        if (isAuto) ci.txt.placeholder = 'auto (même couleur)';
         var row = el('div', { class: 'row' }, [ci.pick, ci.txt]);
+        if (f.auto) row.appendChild(el('button', { class: 'clear' + (isAuto ? ' on' : ''), title: 'Même couleur que l\'élément', text: 'Auto',
+          onclick: function () { set(true); done(); renderProps(); } }));
         if (f.optional) row.appendChild(el('button', { class: 'clear', title: 'Aucun', text: '✕',
-          onclick: function () { ci.txt.value = ''; set(undefined); done(); } }));
+          onclick: function () { ci.txt.value = ''; set(undefined); done(); if (isAuto) renderProps(); } }));
         wrap.append(labelEl, row); break;
       }
       case 'colors': {
@@ -467,6 +472,32 @@
         });
         lw.appendChild(el('button', { text: '+ couleur', onclick: function () { list.push(list[list.length - 1]); apply(true); } }));
         wrap.append(labelEl, lw); break;
+      }
+      case 'zones': {
+        // [{from, color}] sorted by from: the color applies from that value upward
+        var zl = (cur || []).map(function (z) { return { from: z.from, color: z.color }; });
+        var zw = el('div', { class: 'zones-list' });
+        var zApply = function (structural) {
+          zl.sort(function (a, b) { return a.from - b.from; });
+          if (zl.length) obj[f.key] = zl.map(function (z) { return { from: z.from, color: z.color }; }); else delete obj[f.key];
+          refresh();
+          if (structural) { done(); renderProps(); }
+        };
+        zl.forEach(function (z, i) {
+          var num = el('input', { type: 'number', value: z.from, title: 'À partir de', step: 'any' });
+          num.addEventListener('input', function () { if (num.value !== '') { z.from = +num.value; obj[f.key] = zl.map(function (q) { return { from: q.from, color: q.color }; }); refresh(); } });
+          num.addEventListener('change', function () { zApply(true); });
+          var zc = colorInput(z.color, function (v) { z.color = v; zApply(); }, done);
+          zw.appendChild(el('div', { class: 'row zone' }, [el('span', { class: 'zone-from', text: '≥' }), num, zc.pick, zc.txt,
+            el('button', { class: 'clear', text: '✕', title: 'Supprimer la zone', onclick: function () { zl.splice(i, 1); zApply(true); } })]));
+        });
+        zw.appendChild(el('button', { text: '+ zone', onclick: function () {
+          var lo = typeof e.min === 'number' ? e.min : 0, hi = typeof e.max === 'number' ? e.max : 100;
+          var last = zl.length ? zl[zl.length - 1].from : lo + (hi - lo) * 0.6;
+          var from = zl.length ? Math.min(hi, last + (hi - last) / 2) : last;
+          zl.push({ from: Math.round(from), color: zl.length ? '#ff3b3b' : '#ffb02e' }); zApply(true);
+        } }));
+        wrap.append(labelEl, zw); break;
       }
       case 'select':
       case 'sensor':

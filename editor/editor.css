@@ -94,8 +94,11 @@ aside { width: 260px; background: var(--panel); overflow: auto; flex: none; }
 .field .row span.val { width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); flex: none; }
 .field input[type=range] { flex: 1; }
 .field .clear { padding: 2px 7px; flex: none; }
+.field .clear.on { background: var(--accent, #ff4fd8); color: #000; }
 .field.check label { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 12px; margin: 0; cursor: pointer; }
-.colors-list { display: flex; flex-direction: column; gap: 6px; }
+.colors-list, .zones-list { display: flex; flex-direction: column; gap: 6px; }
+.zones-list .zone input[type=number] { width: 64px; flex: none; }
+.zones-list .zone-from { color: var(--muted); flex: none; }
 .hint { color: var(--muted); font-size: 11px; margin-top: 4px; }
 
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #262b36; border: 1px solid var(--line);
