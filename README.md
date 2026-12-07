@@ -14,9 +14,10 @@ in place of the 6 built-in Style Express.
 
 ![Theme editor](docs/images/editor.webp)
 
-**The result in L-Connect 3**: the theme replaces a Style Express (here *Robot*) and shows on the screen with the real sensor values.
+**The bundled example themes** (*Racing Dash*, *Reactor*, *Tuning Garage*): once published, a theme replaces a Style Express of
+L-Connect 3 and shows on the screen with the real sensor values.
 
-![Custom theme in L-Connect 3](docs/images/l-connect.png)
+![Bundled example themes](docs/images/themes.webp)
 
 ## Features
 - **Elements**: text, time, date, value, circular gauges (continuous or segmented), bars, needle gauges

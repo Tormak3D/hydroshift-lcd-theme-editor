@@ -94,7 +94,10 @@
     }
     sel.onchange = () => loadTheme(sel.value);
     document.getElementById('reload').onclick = () => loadTheme(sel.value);
-    if (list.length) loadTheme(list[0].dir);
+    // ?theme=<folder> opens that theme first
+    const asked = new URLSearchParams(location.search).get('theme');
+    const first = list.find(t => t.dir === asked) || list[0];
+    if (first) { sel.value = first.dir; loadTheme(first.dir); }
 
     let t = 0;
     setInterval(() => {

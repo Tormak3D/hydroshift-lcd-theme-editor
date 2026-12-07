@@ -10,13 +10,14 @@ Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ gén
 
 ## Aperçu
 
-**L'éditeur visuel** : éléments placés à la souris, propriétés à droite, capteurs simulés en bas, règles dynamiques à gauche.
+**L'éditeur visuel** (ici en anglais) : éléments placés à la souris, propriétés à droite, capteurs simulés en bas, règles dynamiques à gauche.
 
 ![Éditeur de thèmes](docs/images/editor.webp)
 
-**Le résultat dans L-Connect 3** : le thème remplace un Style Express (ici *Robot*) et s'affiche sur l'écran avec les vraies valeurs des capteurs.
+**Les thèmes d'exemple fournis** (*Racing Dash*, *Reactor*, *Tuning Garage*) : une fois publié, un thème remplace un Style Express
+de L-Connect 3 et s'affiche sur l'écran avec les vraies valeurs des capteurs.
 
-![Thème personnalisé dans L-Connect 3](docs/images/l-connect.png)
+![Thèmes d'exemple fournis](docs/images/themes.webp)
 
 ## Fonctionnalités
 - **Éléments** : texte, heure, date, valeur, jauges circulaires (continues ou segmentées), barres, compteurs à aiguille
