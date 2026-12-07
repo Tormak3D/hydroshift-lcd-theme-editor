@@ -1,5 +1,7 @@
 # HydroShift LCD Theme Editor
 
+*Français · [English](README.en.md)*
+
 Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ génération)** sous L-Connect 3,
 à la place des 6 Style Express d'origine.
 
@@ -59,7 +61,7 @@ choisi dans `slot` est sélectionné. Détails : [docs/REVERSE-ENGINEERING.md](d
 | `examples/` | Thèmes d'exemple versionnés, copiés une fois dans la bibliothèque au premier lancement de l'éditeur |
 | `scripts/` | `install.ps1`, `uninstall.ps1` (demandent les droits admin) |
 | `editor/` | L'éditeur visuel (servi par `tools/devserver.py`) |
-| `tools/` | `devserver.py` (serveur local de l'éditeur), `publish.py` (publication sur l'écran), `preview.html` (aperçu simple) |
+| `tools/` | `devserver.py` (serveur local de l'éditeur), `publish.py` (publication sur l'écran), `preview.html` (aperçu simple), `i18n_check.py` (traductions) |
 | `docs/` | [Format des thèmes](docs/THEME-FORMAT.md), notes de rétro-ingénierie |
 
 ### Où sont les thèmes

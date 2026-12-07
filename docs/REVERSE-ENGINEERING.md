@@ -1,5 +1,7 @@
 # Comment L-Connect 3 pilote l'écran du HydroShift LCD (1ʳᵉ génération)
 
+*Français · [English](REVERSE-ENGINEERING.en.md)*
+
 Observé sur L-Connect 3 **v2.1.29**, AIO HydroShift LCD 360S (HSLCD36SW), firmware 1.3,
 HID `VID_0416 PID_7398`.
 
