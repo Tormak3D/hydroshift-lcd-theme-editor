@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --bg: #121419; --panel: #1a1d24; --panel2: #222630; --line: #2e3340; --text: #e4e7ee; --muted: #8d95a6;
+  --bg: #121419; --panel: #1a1d24; --panel2: #222630; --line: #2e3340; --text: #e4e7ee; --muted: #8d95a6; --side: 380px;
   --accent: #ff4fd8; --accent2: #7df9ff; --sel: #36c5ff;
 }
 * { box-sizing: border-box; }
@@ -30,11 +30,11 @@ header select { width: auto; }
 #status.err { color: #ff6b6b; }
 
 main { flex: 1; display: flex; min-height: 0; }
-aside { width: 300px; background: var(--panel); overflow: auto; flex: none; }
+aside { width: var(--side); background: var(--panel); overflow: auto; flex: none; }
 #left { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 #left section { padding: 12px; border-bottom: 1px solid var(--line); }
 #left section.fill { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-#right { width: 380px; border-left: 1px solid var(--line); padding: 12px; overflow-x: hidden; }
+#right { border-left: 1px solid var(--line); padding: 12px; overflow-x: hidden; }
 
 #palette { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #palette button { display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px 8px; font-size: 12px; }
