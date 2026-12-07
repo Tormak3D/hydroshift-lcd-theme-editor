@@ -19,7 +19,7 @@
       <button id="btnExport">⇩ Exporter ce thème (.zip)</button>
       <hr>
       <button id="btnOpenLib">📁 Ouvrir le dossier des thèmes</button>
-      <button id="btnOpenMedia">🗂 Ouvrir la bibliothèque commune (images, vidéos, polices)</button>
+      <button id="btnOpenMedia">🗂 Bibliothèque commune (images, vidéos, polices)…</button>
       <div class="menu-note" id="libPath" title="Bibliothèque commune à tous les utilisateurs du PC"></div>
       <hr>
       <button id="btnDelTheme" class="danger">✕ Supprimer ce thème…</button>
@@ -90,6 +90,26 @@
 </main>
 
 <input type="file" id="fileInput" hidden>
+
+<div id="mediaDlg" class="modal" hidden>
+  <div class="dialog media-dialog">
+    <h2>Bibliothèque commune</h2>
+    <p class="hint">Images, vidéos et polices utilisables par tous tes thèmes. Renommer met à jour les thèmes qui utilisent
+      le fichier ; supprimer le déplace dans <code>media\.trash</code>. Les vidéos MP4 sont converties en WebM à l’ajout.</p>
+    <div class="media-toolbar">
+      <button id="mediaAdd" class="primary">+ Ajouter des fichiers…</button>
+      <select id="mediaFilter">
+        <option value="all">Tout</option><option value="image">Images</option><option value="video">Vidéos</option>
+        <option value="font">Polices</option><option value="unused">Pas utilisés</option>
+      </select>
+      <input id="mediaSearch" type="search" placeholder="Rechercher…">
+      <span class="grow"></span>
+      <button id="mediaFolder" title="Ouvrir le dossier dans l'Explorateur">📁 Dossier</button>
+    </div>
+    <div id="mediaList" class="media-list"></div>
+    <div class="dialog-actions"><span id="mediaInfo" class="hint grow"></span><button id="mediaClose">Fermer</button></div>
+  </div>
+</div>
 
 <div id="slotsDlg" class="modal" hidden>
   <div class="dialog">

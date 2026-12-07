@@ -16,6 +16,8 @@ Serves:
   POST /api/open-folder[?media=1] -> opens the library (or shared media) folder in the Explorer
   GET  /api/media                -> shared media [{"name", "size", "users": [theme dirs]}]
   PUT  /api/media/<name>         -> uploads a shared file (raw body); same content = same file, else a new name
+  DELETE /api/media/<name>[?force=1] -> moves a shared file to media/.trash (409 if themes use it, unless force)
+  POST /api/media/<name>/rename  -> {"to": "new name"} renames a shared file and updates every theme using it
   POST /api/themes/<dir>/share   -> {"files": [...], "theme"?: current theme} moves theme files to the shared media,
                                     rewrites their references to "@shared/<name>", saves theme.json
   GET  /api/themes               -> list of <library>/<dir>/theme.json
@@ -51,7 +53,7 @@ import urllib.parse
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-API_VERSION = 6  # bump when routes change: the editor page warns when the running server is older
+API_VERSION = 7  # bump when routes change: the editor page warns when the running server is older
 RESTART_CODE = 3  # exit code asking scripts/editor.ps1 to start the server again
 SERVER = None
 THEMES = None  # theme library, set by main()
@@ -130,6 +132,42 @@ def replace_refs(obj, mapping):
     if isinstance(obj, str) and obj in mapping:
         return mapping[obj]
     return obj
+
+
+def media_users(name=None):
+    """Theme dirs using each shared file ({name: [dirs]}), or the dirs using one file."""
+    users = {}
+    for t in sorted(os.listdir(THEMES)) if os.path.isdir(THEMES) else []:
+        d = os.path.join(THEMES, t)
+        if t.startswith(".") or not DIR_RE.match(t) or not os.path.isfile(os.path.join(d, "theme.json")):
+            continue
+        try:
+            for fn in publish.shared_refs(read_theme(d)):
+                users.setdefault(fn, []).append(t)
+        except ValueError:
+            pass
+    return users.get(name, []) if name is not None else users
+
+
+def rename_shared(old, new):
+    """Renames a shared file and rewrites "@shared/<old>" in every theme. The extension cannot change."""
+    src, dst = os.path.join(MEDIA, old), os.path.join(MEDIA, new)
+    if not FILE_RE.match(old) or not os.path.isfile(src):
+        raise LookupError("fichier introuvable")
+    if not FILE_RE.match(new) or os.path.splitext(new)[1].lower() != os.path.splitext(old)[1].lower():
+        raise ValueError("nom invalide (lettres, chiffres, espaces, - _ . ( ) ; même extension)")
+    if new == old:
+        return {"name": new, "themes": []}
+    if os.path.exists(dst) and os.path.normcase(src) != os.path.normcase(dst):
+        raise FileExistsError("un fichier porte déjà ce nom")
+    os.replace(src, dst)
+    mapping = {publish.SHARED + old: publish.SHARED + new}
+    changed = []
+    for t in media_users().get(old, []):
+        d = os.path.join(THEMES, t)
+        write_theme(d, replace_refs(read_theme(d), mapping))
+        changed.append(t)
+    return {"name": new, "src": publish.SHARED + new, "themes": changed}
 
 
 def share_theme_files(d, names, theme=None):
@@ -290,6 +328,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         write_theme(d, t)
                         changed.append(name)
                 return self.send_json({"ok": True, "changed": changed})
+            m = re.match(r"^/api/media/([^/]+)/rename$", path)
+            if m:
+                req = json.loads(self.read_body().decode("utf-8") or "{}")
+                try:
+                    return self.send_json(dict(rename_shared(urllib.parse.unquote(m.group(1)), (req.get("to") or "").strip()), ok=True))
+                except LookupError as e:
+                    return self.send_json({"error": str(e)}, 404)
+                except FileExistsError as e:
+                    return self.send_json({"error": str(e)}, 409)
             m = re.match(r"^/api/themes/([^/]+)/share$", path)
             if m:
                 d = self.theme_dir(urllib.parse.unquote(m.group(1)))
@@ -353,7 +400,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_DELETE(self):
         if not self.local_only():
             return
-        m = re.match(r"^/api/themes/([^/]+)$", urllib.parse.urlparse(self.path).path)
+        url = urllib.parse.urlparse(self.path)
+        mm = re.match(r"^/api/media/([^/]+)$", url.path)
+        if mm:
+            name = urllib.parse.unquote(mm.group(1))
+            f = os.path.join(MEDIA, name)
+            if not FILE_RE.match(name) or not os.path.isfile(f):
+                return self.send_json({"error": "fichier introuvable"}, 404)
+            users = media_users(name)
+            if users and "force=1" not in (url.query or ""):
+                return self.send_json({"error": "utilisé par des thèmes", "users": users}, 409)
+            trash = os.path.join(MEDIA, ".trash")
+            os.makedirs(trash, exist_ok=True)
+            base, ext = os.path.splitext(name)
+            dst = os.path.join(trash, base + "-" + time.strftime("%Y%m%d-%H%M%S") + ext)
+            shutil.move(f, dst)
+            return self.send_json({"ok": True, "trash": dst, "users": users})
+        m = re.match(r"^/api/themes/([^/]+)$", url.path)
         d = m and self.theme_dir(urllib.parse.unquote(m.group(1)))
         if not d or not os.path.isdir(d):
             return self.send_json({"error": "unknown theme"}, 404)
@@ -402,20 +465,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/screen":
             return self.send_json(publish.status(self.ga2v, THEMES, REPO))
         if path == "/api/media":
-            users = {}
-            for name in sorted(os.listdir(THEMES)) if os.path.isdir(THEMES) else []:
-                d = self.theme_dir(name)
-                if d and os.path.isfile(os.path.join(d, "theme.json")):
-                    try:
-                        for fn in publish.shared_refs(read_theme(d)):
-                            users.setdefault(fn, []).append(name)
-                    except ValueError:
-                        pass
+            users = media_users()
             out = []
             for fn in sorted(os.listdir(MEDIA), key=str.lower) if os.path.isdir(MEDIA) else []:
                 f = os.path.join(MEDIA, fn)
                 if FILE_RE.match(fn) and os.path.isfile(f):
-                    out.append({"name": fn, "size": os.path.getsize(f), "users": users.get(fn, [])})
+                    out.append({"name": fn, "size": os.path.getsize(f), "mtime": int(os.path.getmtime(f)), "users": users.get(fn, [])})
             return self.send_json(out)
         if path == "/api/info":
             return self.send_json({"api": API_VERSION, "canRestart": os.environ.get("HS_EDITOR_LOOP") == "1",

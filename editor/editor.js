@@ -1243,31 +1243,172 @@
       .then(function (res) { return loadShared().then(function () { toast('Vidéo convertie : ' + res.name, 3500); return res.src; }); });
   }
 
+  // Uploads one file to the shared library (videos converted to WebM first). Resolves with the server answer.
+  function uploadOne(file) {
+    var name = file.name.replace(/[^\w .()-]/g, '_');
+    var body = Promise.resolve(file);
+    if (needsConversion(name, file.type)) {
+      name = name.replace(/\.[^.]+$/, '') + '.webm';
+      body = convertToWebm(file, file.name);
+    }
+    return body.then(function (data) {
+      $('status').textContent = 'Import de ' + name + '…';
+      return api('PUT', '/api/media/' + encodeURIComponent(name), data, true);
+    }).then(function (res) {
+      setDirty(state.dirty);
+      res.asked = name;
+      return res;
+    });
+  }
+  function uploadToast(res) {
+    toast(res.reused ? res.name + ' était déjà dans la bibliothèque commune : réutilisé'
+      : res.name + ' ajouté à la bibliothèque commune' + (res.name !== res.asked ? ' (un autre fichier portait déjà ce nom)' : ''), 3500);
+  }
   function uploadFile(accept, cb) {
     var input = $('fileInput');
     input.accept = accept || '';
+    input.multiple = false;
     input.value = '';
     input.onchange = function () {
       var file = input.files[0]; if (!file) return;
-      var name = file.name.replace(/[^\w .()-]/g, '_');
-      var body = Promise.resolve(file);
-      if (needsConversion(name, file.type)) {
-        name = name.replace(/\.[^.]+$/, '') + '.webm';
-        body = convertToWebm(file, file.name);
+      uploadOne(file)
+        .then(function (res) { return loadShared().then(function () { cb(res.src); uploadToast(res); }); })
+        .catch(function (err) { toast('Import impossible : ' + err.message, 4000); setDirty(state.dirty); });
+    };
+    input.click();
+  }
+
+  // ---------------------------------------------------------------- shared library manager
+  var FONT_PREVIEWS = {};
+  function mediaKind(n) { return FONT_RE.test(n) ? 'font' : /\.(mp4|webm)$/i.test(n) ? 'video' : 'image'; }
+  function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(b / 1024)) + ' Ko'; }
+  function themeLabel(dir) { var t = state.themeList.find(function (x) { return x.dir === dir; }); return t ? (t.name || dir) : dir; }
+  function openMedia() {
+    $('mediaDlg').hidden = false;
+    refreshThemeList().catch(function () {}).then(loadShared).then(renderMedia);
+  }
+  function closeMedia() {
+    $('mediaDlg').hidden = true;
+    renderProps();   // file lists of the properties panel
+  }
+  function renderMedia() {
+    var list = $('mediaList');
+    list.innerHTML = '';
+    var q = $('mediaSearch').value.trim().toLowerCase(), f = $('mediaFilter').value;
+    var items = state.shared.filter(function (m) {
+      if (q && m.name.toLowerCase().indexOf(q) < 0) return false;
+      if (f === 'unused') return !m.users.length;
+      return f === 'all' || mediaKind(m.name) === f;
+    });
+    var total = state.shared.reduce(function (a, m) { return a + m.size; }, 0);
+    $('mediaInfo').textContent = state.shared.length + ' fichier(s), ' + fmtSize(total) +
+      (items.length !== state.shared.length ? ' · ' + items.length + ' affiché(s)' : '');
+    if (!items.length) {
+      list.appendChild(el('div', { class: 'empty', text: state.shared.length ? 'Aucun fichier ne correspond.' : 'La bibliothèque est vide : ajoute des images, vidéos ou polices.' }));
+      return;
+    }
+    items.forEach(function (m) { list.appendChild(mediaRow(m)); });
+  }
+  function mediaThumb(m) {
+    var url = '/media/' + encodeURIComponent(m.name) + '?v=' + (m.mtime || 0), kind = mediaKind(m.name);
+    var box = el('div', { class: 'media-thumb' });
+    if (kind === 'image') box.appendChild(el('img', { src: url, loading: 'lazy', alt: '' }));
+    else if (kind === 'video') {
+      var v = el('video', { src: url + '#t=0.5', preload: 'metadata', muted: '', playsinline: '' });
+      v.muted = true; v.loop = true;
+      box.addEventListener('mouseenter', function () { v.play().catch(function () {}); });
+      box.addEventListener('mouseleave', function () { v.pause(); });
+      box.append(v, el('span', { class: 'media-badge', text: '▶' }));
+    } else {
+      var fam = FONT_PREVIEWS[url];
+      if (!fam && window.FontFace) {
+        fam = FONT_PREVIEWS[url] = 'hs-lib-' + Object.keys(FONT_PREVIEWS).length;
+        var face = new FontFace(fam, 'url("' + url + '")');
+        document.fonts.add(face); face.load().catch(function () {});
       }
-      body.then(function (data) {
-        $('status').textContent = 'Import de ' + name + '…';
-        return api('PUT', '/api/media/' + encodeURIComponent(name), data, true);
-      })
-        .then(function (res) {
-          return loadShared().then(function () {
-            cb(res.src);
-            toast(res.reused ? res.name + ' était déjà dans la bibliothèque commune : réutilisé'
-              : res.name + ' ajouté à la bibliothèque commune' + (res.name !== name ? ' (un autre fichier portait déjà ce nom)' : ''), 3500);
-            setDirty(state.dirty);
-          });
-        })
-        .catch(function (err) { toast('Import impossible : ' + err.message, 4000); });
+      var sample = el('div', { class: 'media-font', text: 'Ab1' });
+      sample.style.fontFamily = '"' + fam + '", sans-serif';
+      box.appendChild(sample);
+    }
+    return box;
+  }
+  function mediaRow(m) {
+    var ext = (m.name.match(/\.[^.]+$/) || [''])[0], base = m.name.slice(0, m.name.length - ext.length);
+    var nameEl = el('div', { class: 'media-name', text: m.name, title: m.name });
+    var meta = el('div', { class: 'hint', text: { image: 'Image', video: 'Vidéo', font: 'Police' }[mediaKind(m.name)] + ' · ' + fmtSize(m.size) + ' · ' +
+      (m.users.length ? 'utilisé par ' + m.users.map(themeLabel).join(', ') : 'pas utilisé') });
+    if (!m.users.length) meta.classList.add('unused');
+    var info = el('div', { class: 'media-info' }, [nameEl, meta]);
+    var startRename = function () {
+      var input = el('input', { type: 'text', value: base });
+      var done = false;
+      var finish = function (ok) {
+        if (done) return; done = true;
+        var v = input.value.trim().replace(/[^\w .()-]/g, '_');
+        if (!ok || !v || v === base) { renderMedia(); return; }
+        renameMedia(m, v + ext);
+      };
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') finish(true);
+        if (ev.key === 'Escape') { ev.stopPropagation(); finish(false); }
+      });
+      input.addEventListener('blur', function () { finish(true); });
+      info.replaceChild(el('div', { class: 'row media-rename' }, [input, el('span', { class: 'hint', text: ext })]), nameEl);
+      input.focus(); input.select();
+    };
+    nameEl.addEventListener('dblclick', startRename);
+    return el('div', { class: 'media-row' }, [mediaThumb(m), info, el('div', { class: 'media-actions' }, [
+      el('button', { text: 'Renommer', onclick: startRename }),
+      el('button', { class: 'danger', text: 'Supprimer', onclick: function () { deleteMedia(m); } })])]);
+  }
+  // A rename also rewrites the theme open in the editor and its undo history
+  function replaceSharedInMemory(oldName, newName) {
+    var a = JSON.stringify(SHARED + oldName), b = JSON.stringify(SHARED + newName);
+    var swap = function (txt) { return txt && txt.split(a).join(b); };
+    state.undo = state.undo.map(swap); state.redo = state.redo.map(swap); lastSnap = swap(lastSnap);
+    if (state.theme) {
+      var txt = JSON.stringify(state.theme);
+      if (txt.indexOf(a) >= 0) { state.theme = JSON.parse(swap(txt)); rebuild(); }
+    }
+  }
+  function renameMedia(m, to) {
+    api('POST', '/api/media/' + encodeURIComponent(m.name) + '/rename', { to: to }).then(function (res) {
+      replaceSharedInMemory(m.name, res.name);
+      toast('Renommé en ' + res.name + (res.themes.length ? ' (thèmes mis à jour : ' + res.themes.map(themeLabel).join(', ') + ')' : ''), 4000);
+      if (res.themes.length) refreshScreenStatus();
+      return loadShared();
+    }).catch(function (e) { toast('Renommage impossible : ' + e.message, 4000); }).then(renderMedia);
+  }
+  function deleteMedia(m) {
+    var msg = m.users.length
+      ? '« ' + m.name + ' » est utilisé par : ' + m.users.map(themeLabel).join(', ') + '.\nCes thèmes n’afficheront plus ce fichier. Supprimer quand même ?'
+      : 'Supprimer « ' + m.name + ' » ?';
+    if (!confirm(msg + '\n\nIl est déplacé dans le dossier media\\.trash (récupérable à la main).')) return;
+    api('DELETE', '/api/media/' + encodeURIComponent(m.name) + (m.users.length ? '?force=1' : '')).then(function () {
+      toast(m.name + ' supprimé (déplacé dans .trash)', 3000);
+      if (m.users.length) { rebuild(); refreshScreenStatus(); }
+      return loadShared();
+    }).catch(function (e) { toast('Suppression impossible : ' + e.message, 4000); }).then(renderMedia);
+  }
+  function addMediaFiles() {
+    var input = $('fileInput');
+    input.accept = 'image/*,video/*,.ttf,.otf,.woff,.woff2';
+    input.multiple = true;
+    input.value = '';
+    input.onchange = function () {
+      var files = Array.prototype.slice.call(input.files);
+      input.multiple = false;
+      var added = 0;
+      files.reduce(function (p, file) {
+        return p.then(function () {
+          return uploadOne(file).then(function (res) { added++; if (files.length === 1) uploadToast(res); })
+            .catch(function (e) { toast(file.name + ' : ' + e.message, 4000); });
+        });
+      }, Promise.resolve()).then(function () {
+        if (files.length > 1) toast(added + ' fichier(s) ajouté(s) à la bibliothèque commune', 3500);
+        setDirty(state.dirty);
+        return loadShared();
+      }).then(renderMedia);
     };
     input.click();
   }
@@ -1500,7 +1641,7 @@
 
   // ---------------------------------------------------------------- server version
   // The page is served fresh after an update, but the Python server keeps running its old code until restarted.
-  var SERVER_API = 6;
+  var SERVER_API = 7;
   function checkServer(info) {
     if ((info && info.api || 0) >= SERVER_API) return;
     var bar = $('updateBar');
@@ -1568,7 +1709,14 @@
     $('btnExport').onclick = exportTheme;
     $('btnDelTheme').onclick = deleteTheme;
     $('btnOpenLib').onclick = function () { api('POST', '/api/open-folder').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
-    $('btnOpenMedia').onclick = function () { api('POST', '/api/open-folder?media=1').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
+    $('btnOpenMedia').onclick = openMedia;
+    $('mediaFolder').onclick = function () { api('POST', '/api/open-folder?media=1').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
+    $('mediaClose').onclick = closeMedia;
+    $('mediaAdd').onclick = addMediaFiles;
+    $('mediaFilter').addEventListener('change', renderMedia);
+    $('mediaSearch').addEventListener('input', renderMedia);
+    $('mediaDlg').addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ev.target.tagName !== 'INPUT') closeMedia(); });
+    $('mediaDlg').addEventListener('mousedown', function (ev) { if (ev.target === $('mediaDlg')) closeMedia(); });
     api('GET', '/api/info').then(function (info) {
       checkServer(info);
       var n = $('libPath');

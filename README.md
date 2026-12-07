@@ -63,6 +63,11 @@ Les fichiers rangés dans le dossier d'un thème (thèmes plus anciens, `.zip` i
 **Fichiers de ce thème** des réglages du thème : **→ Commun** (ou **Tout déplacer…**) les met dans la bibliothèque commune
 et met le thème à jour ; les originaux vont dans `.trash`.
 
+**Gérer la bibliothèque** : menu **Thème ▾ → Bibliothèque commune…** : aperçu de chaque fichier, thèmes qui l'utilisent,
+filtres (images, vidéos, polices, pas utilisés), **+ Ajouter des fichiers…** (plusieurs à la fois, MP4 convertis en WebM),
+**Renommer** (double-clic sur le nom ; les thèmes qui l'utilisent sont mis à jour) et **Supprimer** (déplacé dans
+`media\.trash`, avec avertissement si des thèmes l'utilisent).
+
 - L'installation admin donne au groupe *Utilisateurs* le droit de modifier la bibliothèque et
   `Assets\ga2v\custom\` : n'importe quel compte peut éditer et publier. Contrepartie : tout compte local
   peut changer ce qu'affiche l'écran (`-GrantTo` de `install.ps1` pour restreindre à un compte).
