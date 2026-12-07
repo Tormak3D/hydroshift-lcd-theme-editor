@@ -11,7 +11,8 @@ Serves:
   /themes/<dir>/<file>           -> theme library files
   /media/<file>                  -> shared media of all themes ("@shared/<file>" in a theme)
   /ga2v/...                      -> L-Connect's own ga2v folder (read only), for its media and fonts
-  GET  /api/info                 -> {"themesDir", "themesWritable"}
+  GET  /api/info                 -> {"api", "canRestart", "themesDir", "mediaDir", "themesWritable"}
+  POST /api/restart              -> stops with exit code 3: scripts/editor.ps1 starts the server again (new code)
   POST /api/open-folder[?media=1] -> opens the library (or shared media) folder in the Explorer
   GET  /api/media                -> shared media [{"name", "size", "users": [theme dirs]}]
   PUT  /api/media/<name>         -> uploads a shared file (raw body); same content = same file, else a new name
@@ -44,11 +45,15 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+API_VERSION = 4  # bump when routes change: the editor page warns when the running server is older
+RESTART_CODE = 3  # exit code asking scripts/editor.ps1 to start the server again
+SERVER = None
 THEMES = None  # theme library, set by main()
 MEDIA = None   # shared media folder, set by main()
 DEFAULT_GA2V = r"C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v"
@@ -292,6 +297,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "unknown theme"}, 404)
                 req = json.loads(self.read_body().decode("utf-8") or "{}")
                 return self.send_json(dict(share_theme_files(d, req.get("files") or [], req.get("theme")), ok=True))
+            if path == "/api/restart":
+                if os.environ.get("HS_EDITOR_LOOP") != "1":
+                    return self.send_json({"error": "restart needs scripts/editor.ps1"}, 409)
+                self.send_json({"ok": True})
+                threading.Thread(target=SERVER.shutdown, daemon=True).start()   # serve_forever() returns in main()
+                return
             if path == "/api/open-folder":
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 if q.get("media"):
@@ -407,7 +418,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     out.append({"name": fn, "size": os.path.getsize(f), "users": users.get(fn, [])})
             return self.send_json(out)
         if path == "/api/info":
-            return self.send_json({"themesDir": THEMES, "mediaDir": MEDIA, "themesWritable": publish._writable(THEMES)})
+            return self.send_json({"api": API_VERSION, "canRestart": os.environ.get("HS_EDITOR_LOOP") == "1",
+                                   "themesDir": THEMES, "mediaDir": MEDIA, "themesWritable": publish._writable(THEMES)})
         m = re.match(r"^/api/themes/([^/]+)$", path)
         if m:
             d = self.theme_dir(urllib.parse.unquote(m.group(1)))
@@ -482,9 +494,13 @@ def main():
     print("Theme library: " + THEMES + "\nShared media: " + MEDIA, flush=True)
     Handler.ga2v = a.ga2v
     handler = functools.partial(Handler, directory=REPO)
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler)
+    global SERVER
+    srv = SERVER = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler)
     print(f"Serving {REPO} on http://127.0.0.1:{a.port}/tools/preview.html (ga2v: {a.ga2v})", flush=True)
     srv.serve_forever()
+    srv.server_close()
+    print("Restarting the editor server...", flush=True)
+    sys.exit(RESTART_CODE)
 
 
 if __name__ == "__main__":

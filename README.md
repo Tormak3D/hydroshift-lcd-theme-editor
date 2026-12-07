@@ -75,6 +75,8 @@ Lancer l'éditeur (Python 3 requis) :
 ```
 Il s'ouvre sur <http://127.0.0.1:8765/>. Rien n'est modifié dans L-Connect tant que tu ne cliques pas
 sur **Publier sur l'écran**.
+Après une mise à jour du projet, un bandeau propose **Redémarrer le serveur** si celui qui tourne date d'une version
+précédente (pas besoin de fermer la fenêtre).
 
 **Première fois** (et après chaque mise à jour de L-Connect, qui efface ses fichiers) : « Publier » lance
 l'installation avec les droits admin, puis le service L-Connect redémarre. **Ensuite**, publier est instantané :

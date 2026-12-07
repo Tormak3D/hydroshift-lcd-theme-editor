@@ -1349,6 +1349,35 @@
     if (arrows[ev.key] && selected()) { ev.preventDefault(); nudge(arrows[ev.key][0], arrows[ev.key][1]); }
   }
 
+  // ---------------------------------------------------------------- server version
+  // The page is served fresh after an update, but the Python server keeps running its old code until restarted.
+  var SERVER_API = 4;
+  function checkServer(info) {
+    if ((info && info.api || 0) >= SERVER_API) return;
+    var bar = $('updateBar');
+    bar.innerHTML = '';
+    bar.appendChild(el('span', { text: '⚠ L’éditeur a été mis à jour mais son serveur tourne encore avec l’ancienne version : certaines fonctions ne marcheront pas. ' }));
+    if (info && info.canRestart) {
+      bar.appendChild(el('button', { text: 'Redémarrer le serveur', onclick: restartServer }));
+    } else {
+      bar.appendChild(el('b', { text: 'Ferme la fenêtre PowerShell de l’éditeur et relance scripts\\editor.ps1, puis recharge cette page.' }));
+    }
+    bar.hidden = false;
+  }
+  function restartServer() {
+    if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Redémarrer quand même ? (elles restent dans cette page)')) return;
+    $('updateBar').textContent = 'Redémarrage du serveur…';
+    api('POST', '/api/restart').catch(function () {}).then(function () {
+      var tries = 0;
+      (function wait() {
+        setTimeout(function () {
+          fetch('/api/info').then(function (r) { if (!r.ok) throw 0; location.reload(); })
+            .catch(function () { if (++tries < 40) wait(); else $('updateBar').textContent = 'Le serveur ne répond pas : relance scripts\\editor.ps1.'; });
+        }, 500);
+      })();
+    });
+  }
+
   // ---------------------------------------------------------------- init
   function loadFonts() {
     return fetch('/api/fonts.css').then(function (r) { return r.text(); }).then(function (css) {
@@ -1392,6 +1421,7 @@
     $('btnOpenLib').onclick = function () { api('POST', '/api/open-folder').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
     $('btnOpenMedia').onclick = function () { api('POST', '/api/open-folder?media=1').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
     api('GET', '/api/info').then(function (info) {
+      checkServer(info);
       var n = $('libPath');
       n.textContent = info.themesDir + (info.themesWritable ? '' : ' (lecture seule : relance l’installation admin)');
       n.classList.toggle('warn', !info.themesWritable);

@@ -30,11 +30,11 @@ header select { width: auto; }
 #status.err { color: #ff6b6b; }
 
 main { flex: 1; display: flex; min-height: 0; }
-aside { width: 260px; background: var(--panel); overflow: auto; flex: none; }
+aside { width: 300px; background: var(--panel); overflow: auto; flex: none; }
 #left { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 #left section { padding: 12px; border-bottom: 1px solid var(--line); }
 #left section.fill { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-#right { width: 300px; border-left: 1px solid var(--line); padding: 12px; }
+#right { width: 380px; border-left: 1px solid var(--line); padding: 12px; overflow-x: hidden; }
 
 #palette { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #palette button { display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px 8px; font-size: 12px; }
@@ -91,6 +91,8 @@ aside { width: 260px; background: var(--panel); overflow: auto; flex: none; }
 .field > label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 3px; }
 .field .row { display: flex; gap: 6px; align-items: center; }
 .field .row > * { min-width: 0; }
+.field .row > select { flex: 1; }
+.field .row > button { flex: none; white-space: nowrap; }
 .field .row span.val { width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); flex: none; }
 .field input[type=range] { flex: 1; }
 .field .clear { padding: 2px 7px; flex: none; }
@@ -165,5 +167,9 @@ button.danger, .menu-list button.danger { color: #ff6b6b; }
 .swatch.add:disabled { opacity: .35; outline: none; }
 header button, header select { white-space: nowrap; }
 .font-sample { font-size: 20px; padding: 4px 2px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.file-row { display: flex; align-items: center; gap: 6px; }
+.file-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.file-row button { flex: none; white-space: nowrap; }
+.fields > button, .fields > select { max-width: 100%; }
+#updateBar { background: #3a2a10; color: #ffd28a; border-bottom: 1px solid #6b4a14; padding: 7px 14px; font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#updateBar[hidden] { display: none; }
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
