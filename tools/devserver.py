@@ -51,7 +51,7 @@ import urllib.parse
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-API_VERSION = 4  # bump when routes change: the editor page warns when the running server is older
+API_VERSION = 5  # bump when routes change: the editor page warns when the running server is older
 RESTART_CODE = 3  # exit code asking scripts/editor.ps1 to start the server again
 SERVER = None
 THEMES = None  # theme library, set by main()

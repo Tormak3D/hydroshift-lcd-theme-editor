@@ -1374,7 +1374,7 @@
 
   // ---------------------------------------------------------------- server version
   // The page is served fresh after an update, but the Python server keeps running its old code until restarted.
-  var SERVER_API = 4;
+  var SERVER_API = 5;
   function checkServer(info) {
     if ((info && info.api || 0) >= SERVER_API) return;
     var bar = $('updateBar');
