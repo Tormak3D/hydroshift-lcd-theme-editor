@@ -163,3 +163,11 @@ Uninstall:
    - ✅ Theme library shared by all users (`%ProgramData%`)
 5. ✅ Custom fonts and text effects, shared library of images, videos and fonts
 6. ✅ Translatable interface (i18n), French and English
+
+## License
+Copyright © 2026 Tormak. Released under the [GNU General Public License v3.0](LICENSE) (GPL-3.0).
+
+You may use, study, modify and share this project, including commercially, as long as any version you distribute
+stays under the GPL-3.0 with its source code and keeps this notice. A closed-source copy for sale is not allowed.
+
+Lian Li, HydroShift and L-Connect are trademarks of their owners; this project is not affiliated with them.

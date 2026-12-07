@@ -162,3 +162,11 @@ Désinstaller :
    - ✅ Bibliothèque de thèmes commune à tous les utilisateurs (`%ProgramData%`)
 5. ✅ Polices personnalisées et effets de texte, bibliothèque commune d'images, vidéos et polices
 6. ✅ Interface traduisible (i18n), français et anglais
+
+## Licence
+Copyright © 2026 Tormak. Publié sous [licence publique générale GNU v3.0](LICENSE) (GPL-3.0).
+
+Tu peux utiliser, étudier, modifier et partager ce projet, y compris commercialement, à condition que toute version
+distribuée reste sous GPL-3.0, avec son code source et cette mention. Une copie fermée vendue n'est pas autorisée.
+
+Lian Li, HydroShift et L-Connect sont des marques de leurs propriétaires ; ce projet n'a aucun lien avec eux.
