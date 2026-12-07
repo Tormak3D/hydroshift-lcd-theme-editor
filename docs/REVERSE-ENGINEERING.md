@@ -1,75 +1,74 @@
-# Comment L-Connect 3 pilote l'écran du HydroShift LCD (1ʳᵉ génération)
+# How L-Connect 3 drives the HydroShift LCD screen (1st generation)
 
-*Français · [English](REVERSE-ENGINEERING.en.md)*
+*[Français](REVERSE-ENGINEERING.fr.md) · English*
 
-Observé sur L-Connect 3 **v2.1.29**, AIO HydroShift LCD 360S (HSLCD36SW), firmware 1.3,
+Observed on L-Connect 3 **v2.1.29**, HydroShift LCD 360S AIO (HSLCD36SW), firmware 1.3,
 HID `VID_0416 PID_7398`.
 
-## Chaîne d'affichage
-1. `L-Connect-Service.exe` ouvre `Assets/ga2v/index.html` dans un navigateur caché
-   (CefSharp, 480 × 480) — log : `[HydroShift LCD] Initializing browser`.
-2. Il capture l'image, l'encode en H.264 (libav) et l'envoie par USB HID
-   (`Enable 512 bytes h264 frame mode`). L'écran ne fait qu'afficher le flux.
+## Display chain
+1. `L-Connect-Service.exe` opens `Assets/ga2v/index.html` in a hidden browser
+   (CefSharp, 480 × 480) — log: `[HydroShift LCD] Initializing browser`.
+2. It captures the picture, encodes it as H.264 (libav) and sends it over USB HID
+   (`Enable 512 bytes h264 frame mode`). The screen only displays the stream.
 
-## La page `ga2v`
-Application Vue (`js/app.*.js`) commune au Galahad II LCD. Elle expose :
+## The `ga2v` page
+A Vue application (`js/app.*.js`) shared with the Galahad II LCD. It exposes:
 
-- `window.setConfigs(json)` → événement DOM `configChanged`
+- `window.setConfigs(json)` → DOM event `configChanged`
   ```json
   {"Style":"Full","Screens":[{"Theme":{"Type":"Effect","Effect":"PlanetCity"}}]}
   ```
-- `window.setSensorValue(json)` → événement DOM `sensorChanged`
+- `window.setSensorValue(json)` → DOM event `sensorChanged`
   ```json
   {"CPULoad":{"Type":"CPU","Value":10,"Label":"LOAD","Unit":"%"}, "CPUTemperature":{...},
    "GPULoad":{...}, "GPUTemperature":{...}, "PumpRPM":{...}, "CoolantTemp":{...},
    "RAM":{...}, "CPUPower":{...}}
   ```
 
-Style Express ↔ médias : Atmosphere (`media/atmosphere_video_bg`), PlanetCity (`media/planet_city_video_bg`),
+Style Express ↔ media: Atmosphere (`media/atmosphere_video_bg`), PlanetCity (`media/planet_city_video_bg`),
 Robot (`media/robot_video_bg`), Steampunk (`media/steampunk_video_bg`), Radio (`img/radio_image_bg` …),
 Time (`img/mainClock`, `img/secondHand`).
 
-## Où est stocké le choix
-Fichiers JSON compressés en gzip :
+## Where the choice is stored
+Gzip-compressed JSON files:
 - `C:\ProgramData\Lian-Li\L-Connect 3\device\<hash>\<hash>.0`
-  (`"DeviceID":"HydroShiftLCD","Type":"ScreenConfigJson"`) : lu par le service.
-- `C:\ProgramData\Lian-Li\L-Connect 3\profile\<hash>` : profil de l'interface
+  (`"DeviceID":"HydroShiftLCD","Type":"ScreenConfigJson"`): read by the service.
+- `C:\ProgramData\Lian-Li\L-Connect 3\profile\<hash>`: the interface profile
   (`ScreenConfigJson`, `ScreenEffectType`, `StyleExpressScreenEffectType`, 20 = PlanetCity).
 
-L'interface renvoie son profil au service à son ouverture.
+The interface sends its profile back to the service when it opens.
 
-## Ce qui a été testé
-- Un `Effect` inconnu (`CustomPlanet`) écrit dans les deux fichiers **s'affiche** sur l'écran,
-  mais l'interface le remplace par PlanetCity à son ouverture (liste figée dans
+## What was tested
+- An unknown `Effect` (`CustomPlanet`) written to both files **shows** on the screen,
+  but the interface replaces it with PlanetCity when it opens (list hard-coded in
   `L-Connect 3.exe`, enum `StyleExpressScreenEffectType`).
-- D'où l'approche retenue : **reprendre un emplacement existant** (`slot`). Quand l'interface
-  sélectionne cet emplacement, `hs-loader.js` affiche notre thème par-dessus l'app d'origine.
+- Hence the chosen approach: **take over an existing slot** (`slot`). When the interface
+  selects that slot, `hs-loader.js` shows our theme on top of the original app.
 
-## Limites
-- Le navigateur de L-Connect (CefSharp, Chromium 126, sans codecs propriétaires) ne décode pas le H.264 : une vidéo MP4
-  reste noire. Les médias d'origine sont en WebM ; l'éditeur convertit les MP4 en WebM (VP9, MediaRecorder) et le moteur
-  affiche un message sur l'écran quand une vidéo est illisible.
-- Les mises à jour de L-Connect réécrivent `ga2v` → relancer `scripts/install.ps1`.
-- `Program Files` exige les droits admin.
-- Pas de 7ᵉ entrée dans la liste sans modifier l'exécutable.
+## Limits
+- L-Connect's browser (CefSharp, Chromium 126, no proprietary codecs) does not decode H.264: an MP4 video
+  stays black. The original media are WebM; the editor converts MP4 to WebM (VP9, MediaRecorder) and the engine
+  shows a message on the screen when a video cannot play.
+- L-Connect updates rewrite `ga2v` → run `scripts/install.ps1` again.
+- `Program Files` requires admin rights.
+- No 7th entry in the list without modifying the executable.
 
-## Publication sans redémarrage (étape 4)
-- `install.ps1` (admin) donne au groupe *Utilisateurs* (SID `S-1-5-32-545`, indépendant de la langue de Windows) le droit
-  de modifier `Assets\ga2v\custom\` et la bibliothèque `%ProgramData%\HydroShift LCD Theme Editor\` (`icacls … (OI)(CI)M`).
-- `tools/publish.py` réécrit ensuite `custom\` sans droits admin : thèmes copiés dans `custom\themes-<horodatage>\`
-  (les 2 derniers dossiers sont gardés : une vidéo encore lue par l'écran ne peut pas être supprimée),
-  `themes.js`, `published.json` (empreinte pour l'état « à jour » de l'éditeur), puis `version.js` en dernier.
-- `hs-loader.js` relit `custom/version.js` toutes les 3 s par injection d'un `<script>` (fonctionne quel que soit
-  le schéma de la page, file:// ou autre ; repli sans `?v=` si la query est refusée). `window.HS_LIVE` donne
-  l'horodatage des thèmes et l'empreinte SHA-1 du moteur et du chargeur :
-  thèmes changés → `themes.js` réinjecté ; moteur changé → `hs-engine.js` réinjecté puis thèmes reconstruits ;
-  chargeur changé → le nouveau `hs-loader.js` reprend la main (`handover()` / `dispose()` de l'ancien : dernier
-  Effect sélectionné, derniers capteurs).
-- Version de l'installation : `scripts/install.version` (un entier). `install.ps1` l'écrit dans `custom\install.json`
-  (avec la date, le dossier des thèmes et le groupe autorisé) ; `publish.py --status` compare les deux et renvoie l'état
-  `install-outdated` quand l'installation est plus ancienne. **À incrémenter** dès qu'`install.ps1` change quelque chose que la
-  publication ne refait pas (balises d'`index.html`, droits, dossiers) ; inutile pour le moteur, le chargeur ou les thèmes,
-  que la publication recopie.
-- Une mise à jour de L-Connect remplace `ga2v` : les balises disparaissent d'`index.html`, l'éditeur affiche
-  « Pas installé » et la publication relance l'installation admin.
-
+## Publishing without restart (step 4)
+- `install.ps1` (admin) gives the *Users* group (SID `S-1-5-32-545`, whatever the Windows language) the right
+  to modify `Assets\ga2v\custom\` and the library `%ProgramData%\HydroShift LCD Theme Editor\` (`icacls … (OI)(CI)M`).
+- `tools/publish.py` then rewrites `custom\` without admin rights: themes copied to `custom\themes-<timestamp>\`
+  (the last 2 folders are kept: a video still playing on the screen cannot be deleted),
+  `themes.js`, `published.json` (fingerprint for the editor's “up to date” state), then `version.js` last.
+- `hs-loader.js` reloads `custom/version.js` every 3 s by injecting a `<script>` (works whatever the
+  page scheme, file:// or other; falls back to no `?v=` if the query is refused). `window.HS_LIVE` gives
+  the themes timestamp and the SHA-1 fingerprint of the engine and the loader:
+  themes changed → `themes.js` injected again; engine changed → `hs-engine.js` injected again then themes rebuilt;
+  loader changed → the new `hs-loader.js` takes over (`handover()` / `dispose()` of the old one: last
+  selected Effect, last sensor values).
+- Install version: `scripts/install.version` (an integer). `install.ps1` writes it to `custom\install.json`
+  (with the date, the themes folder and the allowed group); `publish.py --status` compares both and returns the state
+  `install-outdated` when the install is older. **Increment it** whenever `install.ps1` changes something that
+  publishing does not redo (`index.html` tags, rights, folders); not needed for the engine, the loader or the themes,
+  which publishing copies again.
+- An L-Connect update replaces `ga2v`: the tags disappear from `index.html`, the editor shows
+  “Not installed” and publishing starts the admin install again.

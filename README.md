@@ -1,163 +1,164 @@
 # HydroShift LCD Theme Editor
 
-*Français · [English](README.en.md)*
+*[Français](README.fr.md) · English*
 
-Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ génération)** sous L-Connect 3,
-à la place des 6 Style Express d'origine.
+Custom screen themes for the **Lian Li HydroShift LCD (1st generation)** AIO under L-Connect 3,
+in place of the 6 built-in Style Express.
 
-> Projet non officiel, sans lien avec Lian Li. Il modifie des fichiers de L-Connect 3 :
-> `scripts/uninstall.ps1` remet tout dans l'état d'origine.
+> Unofficial project, not affiliated with Lian Li. It modifies L-Connect 3 files:
+> `scripts/uninstall.ps1` puts everything back the way it was.
 
-## Aperçu
+## Overview
 
-**L'éditeur visuel** : éléments placés à la souris, propriétés à droite, capteurs simulés en bas, règles dynamiques à gauche.
+**The visual editor**: elements placed with the mouse, properties on the right, simulated sensors at the bottom, dynamic rules on the left.
 
-![Éditeur de thèmes](docs/images/editor.webp)
+![Theme editor](docs/images/editor.webp)
 
-**Le résultat dans L-Connect 3** : le thème remplace un Style Express (ici *Robot*) et s'affiche sur l'écran avec les vraies valeurs des capteurs.
+**The result in L-Connect 3**: the theme replaces a Style Express (here *Robot*) and shows on the screen with the real sensor values.
 
-![Thème personnalisé dans L-Connect 3](docs/images/l-connect.png)
+![Custom theme in L-Connect 3](docs/images/l-connect.png)
 
-## Fonctionnalités
-- **Éléments** : texte, heure, date, valeur, jauges circulaires (continues ou segmentées), barres, compteurs à aiguille
-  (sens normal ou miroir), compte-tours, barre LED « shift light », afficheur 7 segments, jauge linéaire, thermomètre,
-  compteur à rouleaux, témoins lumineux, graphique d'historique, cadres, images.
-- **Fonds** : couleur, image, GIF ou vidéo, avec filtres (teinte, saturation, luminosité, flou).
-  L'écran ne lit que les vidéos **WebM** (le navigateur de L-Connect n'a pas de décodeur H.264) : une vidéo MP4 / MOV
-  importée est convertie automatiquement en WebM par l'éditeur (en temps réel, garder l'onglet au premier plan), et un
-  bouton **Convertir en WebM** apparaît sous une vidéo MP4 déjà utilisée.
-- **Polices personnalisées** (`.ttf`, `.otf`, `.woff`) importées dans le thème, et **effets de texte** : contour, ombre portée,
-  dégradé, italique, majuscules, effets animés (pulsation, néon qui grésille, glitch, vague).
-- **Zones de couleur** par seuil et **mémoire du maximum** sur les jauges.
-- **Règles dynamiques** : au-delà d'un seuil (avec hystérésis), n'importe quelle propriété change : couleurs, texte,
-  clignotement, vidéo de fond…
-- **Liaisons capteur** : une propriété suit un capteur en continu (opacité, rotation, couleur, teinte du fond…).
-- **Publication instantanée** sur l'écran, sans droits admin ni redémarrage, après une première installation.
-- **Gestion** des emplacements Style Express, import / export de thèmes en `.zip`, palette de couleurs favorites.
-- **Interface multilingue** : français et anglais (sélecteur en haut à droite, langue du navigateur par défaut).
+## Features
+- **Elements**: text, time, date, value, circular gauges (continuous or segmented), bars, needle gauges
+  (normal or mirrored), tachometer, “shift light” LED bar, 7-segment display, linear gauge, thermometer,
+  rolling counter, indicator lights, history chart, panels, images.
+- **Backgrounds**: color, image, GIF or video, with filters (hue, saturation, brightness, blur).
+  The screen only plays **WebM** videos (L-Connect's browser has no H.264 decoder): an imported MP4 / MOV video
+  is converted to WebM automatically by the editor (in real time, keep the tab in the foreground), and a
+  **Convert to WebM** button shows up under an MP4 video already in use.
+- **Custom fonts** (`.ttf`, `.otf`, `.woff`) imported into the theme, and **text effects**: outline, drop shadow,
+  gradient, italic, uppercase, animated effects (pulse, flickering neon, glitch, wave).
+- **Color zones** by threshold and **peak hold** on gauges.
+- **Dynamic rules**: past a threshold (with hysteresis), any property changes: colors, text,
+  blinking, background video…
+- **Sensor bindings**: a property follows a sensor continuously (opacity, rotation, color, background hue…).
+- **Instant publishing** to the screen, without admin rights or restart, after a first install.
+- **Management** of the Style Express slots, theme import / export as `.zip`, favorite color palette.
+- **Multilingual interface**: French and English (selector at the top right, browser language by default).
 
-## Traductions
-Le texte français du code sert de clé ; `editor/locales/<langue>.js` donne sa traduction (une traduction absente
-affiche le français). Les messages envoyés par le serveur sont marqués `T("...")` dans `tools/*.py`.
+## Translations
+The French text in the code is the key; `editor/locales/<language>.js` gives its translation (a missing translation
+shows the French text). Messages sent by the server are marked `T("...")` in `tools/*.py`.
 
 ```powershell
-python tools\i18n_check.py            # traductions manquantes ou inutilisées, par langue
-python tools\i18n_check.py --sync     # ajoute les clés manquantes (vides) et retire les inutilisées
-python tools\i18n_check.py --new de   # crée editor/locales/de.js à traduire
+python tools\i18n_check.py            # missing or unused translations, per language
+python tools\i18n_check.py --sync     # adds the missing keys (empty) and drops the unused ones
+python tools\i18n_check.py --new de   # creates editor/locales/de.js to translate
 ```
 
-Ajouter une langue : `--new <code>`, traduire le fichier, puis l'ajouter à `LANGS` dans `editor/i18n.js` et une ligne
-`<script src="locales/<code>.js">` dans `editor/index.html`.
+Adding a language: `--new <code>`, translate the file, then add it to `LANGS` in `editor/i18n.js` and a
+`<script src="locales/<code>.js">` line in `editor/index.html`.
 
-## Principe
-L-Connect affiche l'écran à partir d'une page web (`Assets/ga2v`). On y ajoute un petit moteur
-(`runtime/`) qui dessine nos thèmes (`<id>/theme.json` de la bibliothèque) quand l'emplacement Style Express
-choisi dans `slot` est sélectionné. Détails : [docs/REVERSE-ENGINEERING.md](docs/REVERSE-ENGINEERING.md).
+## How it works
+L-Connect draws the screen from a web page (`Assets/ga2v`). We add a small engine to it
+(`runtime/`) that draws our themes (`<id>/theme.json` in the library) when the Style Express slot
+chosen in `slot` is selected. Details: [docs/REVERSE-ENGINEERING.md](docs/REVERSE-ENGINEERING.md).
 
-## Arborescence
-| Dossier | Contenu |
+## Layout
+| Folder | Contents |
 |---|---|
-| `runtime/` | `hs-engine.js` (rendu d'un thème), `hs-loader.js` (liaison avec la page L-Connect) |
-| `examples/` | Thèmes d'exemple versionnés, copiés une fois dans la bibliothèque au premier lancement de l'éditeur |
-| `scripts/` | `install.ps1`, `uninstall.ps1` (demandent les droits admin) |
-| `editor/` | L'éditeur visuel (servi par `tools/devserver.py`) |
-| `tools/` | `devserver.py` (serveur local de l'éditeur), `publish.py` (publication sur l'écran), `preview.html` (aperçu simple), `i18n_check.py` (traductions) |
-| `docs/` | [Format des thèmes](docs/THEME-FORMAT.md), notes de rétro-ingénierie |
+| `runtime/` | `hs-engine.js` (draws a theme), `hs-loader.js` (link with the L-Connect page) |
+| `examples/` | Versioned example themes, copied once into the library the first time the editor starts |
+| `scripts/` | `install.ps1`, `uninstall.ps1` (ask for admin rights) |
+| `editor/` | The visual editor (served by `tools/devserver.py`) |
+| `tools/` | `devserver.py` (local editor server), `publish.py` (publishing to the screen), `preview.html` (simple preview), `i18n_check.py` (translations) |
+| `docs/` | [Theme format](docs/THEME-FORMAT.md), reverse-engineering notes |
 
-### Où sont les thèmes
-Dans une **bibliothèque commune à tous les comptes Windows du PC** :
-`%ProgramData%\HydroShift LCD Theme Editor\themes\` (un dossier par thème : `theme.json` + images, vidéos).
-Menu **Thème ▾ → Ouvrir le dossier des thèmes** pour y accéder. Elle ne fait pas partie du dépôt et
-`uninstall.ps1` ne la supprime pas.
+### Where the themes are
+In a **library shared by every Windows account on the PC**:
+`%ProgramData%\HydroShift LCD Theme Editor\themes\` (one folder per theme: `theme.json` + images, videos).
+Menu **Theme ▾ → Open the themes folder** to get there. It is not part of the repository and
+`uninstall.ps1` does not delete it.
 
-Les **images, vidéos et polices importées** vont dans la **bibliothèque commune** voisine,
-`%ProgramData%\HydroShift LCD Theme Editor\media\` : importées une fois, elles sont proposées dans tous les thèmes
-(groupe « Bibliothèque commune » des listes de fichiers, « Ajouter une police de la bibliothèque »). Un fichier identique
-déjà présent est réutilisé ; un fichier différent du même nom reçoit un autre nom, jamais d'écrasement. Seuls les fichiers
-utilisés sont publiés sur l'écran, et l'export `.zip` d'un thème les embarque.
-Les fichiers rangés dans le dossier d'un thème (thèmes plus anciens, `.zip` importés) apparaissent dans le groupe
-**Fichiers de ce thème** des réglages du thème : **→ Commun** (ou **Tout déplacer…**) les met dans la bibliothèque commune
-et met le thème à jour ; les originaux vont dans `.trash`.
+**Imported images, videos and fonts** go to the neighboring **shared library**,
+`%ProgramData%\HydroShift LCD Theme Editor\media\`: imported once, they are offered in every theme
+(“Shared library” group of the file lists, “Add a font from the library”). An identical file
+already there is reused; a different file with the same name gets another name, never overwritten. Only the files
+in use are published to the screen, and a theme's `.zip` export embeds them.
+Files stored in a theme's own folder (older themes, imported `.zip`) show up in the
+**This theme's files** group of the theme settings: **→ Shared** (or **Move everything…**) puts them in the shared library
+and updates the theme; the originals go to `.trash`.
 
-**Gérer la bibliothèque** : menu **Thème ▾ → Bibliothèque commune…** : aperçu de chaque fichier, thèmes qui l'utilisent,
-filtres (images, vidéos, polices, pas utilisés), **+ Ajouter des fichiers…** (plusieurs à la fois, MP4 convertis en WebM),
-**Renommer** (double-clic sur le nom ; les thèmes qui l'utilisent sont mis à jour) et **Supprimer** (déplacé dans
-`media\.trash`, avec avertissement si des thèmes l'utilisent).
+**Managing the library**: menu **Theme ▾ → Shared library…**: preview of each file, themes that use it,
+filters (images, videos, fonts, unused), **+ Add files…** (several at once, MP4 converted to WebM),
+**Rename** (double-click the name; themes that use it are updated) and **Delete** (moved to
+`media\.trash`, with a warning if themes use it).
 
-- L'installation admin donne au groupe *Utilisateurs* le droit de modifier la bibliothèque et
-  `Assets\ga2v\custom\` : n'importe quel compte peut éditer et publier. Contrepartie : tout compte local
-  peut changer ce qu'affiche l'écran (`-GrantTo` de `install.ps1` pour restreindre à un compte).
-- Les thèmes de l'ancien dossier `themes\` du dépôt (versions précédentes) y sont copiés automatiquement
-  une fois ; l'original reste en place, marqué `.migrated`.
-- Autre emplacement : variable d'environnement `HS_THEMES_DIR`, ou `--themes` (`devserver.py`, `publish.py`)
-  et `-Themes` (`install.ps1`).
+- The admin install gives the *Users* group the right to modify the library and
+  `Assets\ga2v\custom\`: any account can edit and publish. The trade-off: any local account
+  can change what the screen shows (`-GrantTo` of `install.ps1` to restrict it to one account).
+- Themes from the repository's old `themes\` folder (earlier versions) are copied there automatically
+  once; the original stays in place, marked `.migrated`.
+- Another location: `HS_THEMES_DIR` environment variable, or `--themes` (`devserver.py`, `publish.py`)
+  and `-Themes` (`install.ps1`).
 
-## Utilisation
-Lancer l'éditeur (Python 3 requis) :
+## Usage
+Start the editor (Python 3 required):
 ```powershell
 .\scripts\editor.ps1
 ```
-Il s'ouvre sur <http://127.0.0.1:8765/>. Rien n'est modifié dans L-Connect tant que tu ne cliques pas
-sur **Publier sur l'écran**.
-Après une mise à jour du projet, un bandeau propose **Redémarrer le serveur** si celui qui tourne date d'une version
-précédente (pas besoin de fermer la fenêtre).
+It opens at <http://127.0.0.1:8765/>. Nothing changes in L-Connect until you click
+**Publish to screen**.
+After a project update, a banner offers **Restart the server** if the running one comes from an earlier
+version (no need to close the window).
 
-**Première fois** (et après chaque mise à jour de L-Connect, qui efface ses fichiers) : « Publier » lance
-l'installation avec les droits admin, puis le service L-Connect redémarre. **Ensuite**, publier est instantané :
-pas de droits admin, pas de redémarrage, l'écran recharge les thèmes tout seul en 3 secondes.
-Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications non publiées*, *Installation à mettre à jour*
-ou *Installation admin requise*.
+**First time** (and after every L-Connect update, which wipes its files): “Publish” starts
+the install with admin rights, then the L-Connect service restarts. **After that**, publishing is instant:
+no admin rights, no restart, the screen reloads the themes by itself within 3 seconds.
+The badge next to the button shows the state: *Screen up to date*, *Unpublished changes*, *Install needs an update*
+or *Admin install required*.
 
-L'installation est **versionnée** (`scripts/install.version`, enregistrée dans `Assets\ga2v\custom\install.json`) : quand une
-nouvelle version de l'outil change ce que fait l'installation, l'éditeur affiche un bandeau **Mettre à jour l'installation**
-(un clic, droits admin, une fois). Les publications continuent de marcher en attendant.
+The install is **versioned** (`scripts/install.version`, recorded in `Assets\ga2v\custom\install.json`): when a
+new version of the tool changes what the install does, the editor shows an **Update the install** banner
+(one click, admin rights, once). Publishing keeps working in the meantime.
 
-| Action | Comment |
+| Action | How |
 |---|---|
-| Ajouter un élément | Palette « Ajouter » : compteurs à aiguille (normal ou miroir), compte-tours, barre LED « shift light », arc segmenté, afficheur 7 segments, jauge linéaire, thermomètre, compteur à rouleaux, témoins lumineux, graphique d'historique, jauges, barres, valeur, texte, heure, date, cadre, image |
-| Mémoire du maximum | « Mémoire du maximum » (compteurs, barres, LED, jauges linéaires) : un repère garde la valeur la plus haute quelques secondes |
-| Couleurs par seuil | Champ « Zones de couleur » : à partir de telle valeur, la jauge / l'aiguille / les LED changent de couleur |
-| Déplacer / redimensionner | Glisser l'élément / ses poignées (Maj = garder les proportions), flèches = 1 px (Maj = 10 px) |
-| Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
-| Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
-| Polices | Réglages du thème (rien de sélectionné) → **Polices du thème** → **+ Importer une police…** ou **Ajouter une police de la bibliothèque** ; elle apparaît ensuite dans tous les champs « Police » du thème (renommer : modifier son nom, les éléments suivent) |
-| Effets de texte | Groupe « Effets du texte » des textes, heures et valeurs : contour, ombre, dégradé, effet animé |
-| Couleurs | Bouton ◐ à côté de chaque couleur : favoris du thème (« + » pour ajouter la couleur actuelle, clic droit pour retirer), couleurs récentes, couleurs déjà utilisées dans le thème |
-| Fond / images | Liste de la bibliothèque commune, des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens (rangés dans la bibliothèque commune) |
-| Calques | Ordre ▲ ▼, masquer ●, renommer (double-clic ou F2), dupliquer (Ctrl+D), supprimer (Suppr) |
-| Règles dynamiques | Section « Règles » (en bas à gauche) : **+ règle**, puis condition (capteur, seuil, hystérésis) et actions (n'importe quelle propriété d'un élément ou du fond : couleur, texte, clignotement, masquage, vidéo de fond…). Le voyant vert montre si la règle est déclenchée, **Tester** la force dans l'aperçu |
-| Liaisons capteur | Groupe « Liaisons capteur » d'un élément (ou « Liaisons du fond ») : une propriété suit un capteur en continu (opacité, rotation, couleur, teinte du fond…) |
-| Tester | Curseurs « Capteurs simulés » ou « Animer » |
-| Annuler / Enregistrer | Ctrl+Z / Ctrl+Y, Ctrl+S |
-| Envoyer sur l'écran | **Publier sur l'écran** (enregistre puis publie tous les thèmes ; la première fois : installation admin) |
-| Emplacements | Bouton **Emplacements** : quel thème remplace chacun des 6 Style Express, sans conflit possible (« Appliquer et publier ») |
-| Gérer les thèmes | Menu **Thème ▾** : nouveau, dupliquer, importer / exporter en `.zip` (pour partager un thème), ouvrir le dossier des thèmes ou la bibliothèque commune, supprimer (déplacé dans `.trash` de la bibliothèque) |
+| Add an element | “Add” palette: needle gauges (normal or mirrored), tachometer, “shift light” LED bar, segmented arc, 7-segment display, linear gauge, thermometer, rolling counter, indicator lights, history chart, gauges, bars, value, text, time, date, panel, image |
+| Peak hold | “Peak hold” (needle gauges, bars, LEDs, linear gauges): a marker keeps the highest value for a few seconds |
+| Colors by threshold | “Color zones” field: from a given value on, the gauge / needle / LEDs change color |
+| Move / resize | Drag the element / its handles (Shift = keep proportions), arrows = 1 px (Shift = 10 px) |
+| Align | Snapping to the center, the screen edges and the other elements |
+| Edit | Right panel (selected element) or theme and background settings (nothing selected) |
+| Fonts | Theme settings (nothing selected) → **Theme fonts** → **+ Import a font…** or **Add a font from the library**; it then shows up in every “Font” field of the theme (rename: edit its name, the elements follow) |
+| Text effects | “Text effects” group of texts, times and values: outline, shadow, gradient, animated effect |
+| Colors | ◐ button next to each color: theme favorites (“+” adds the current color, right-click removes), recent colors, colors already used in the theme |
+| Background / images | List of the shared library, the theme's files and the L-Connect media, **Import…** button to add your own (stored in the shared library) |
+| Layers | Order ▲ ▼, hide ●, rename (double-click or F2), duplicate (Ctrl+D), delete (Del) |
+| Dynamic rules | “Rules” section (bottom left): **+ rule**, then condition (sensor, threshold, hysteresis) and actions (any property of an element or of the background: color, text, blinking, hiding, background video…). The green light shows whether the rule is triggered, **Test** forces it in the preview |
+| Sensor bindings | “Sensor bindings” group of an element (or “Background bindings”): a property follows a sensor continuously (opacity, rotation, color, background hue…) |
+| Test | “Simulated sensors” sliders or “Animate” |
+| Undo / Save | Ctrl+Z / Ctrl+Y, Ctrl+S |
+| Send to the screen | **Publish to screen** (saves then publishes every theme; the first time: admin install) |
+| Slots | **Slots** button: which theme replaces each of the 6 Style Express, with no possible conflict (“Apply and publish”) |
+| Manage themes | **Theme ▾** menu: new, duplicate, import / export as `.zip` (to share a theme), open the themes folder or the shared library, delete (moved to the library's `.trash`) |
+| Language | Selector at the top right (French / English) |
 
-Chaque thème remplace l'emplacement Style Express choisi dans ses propriétés : sélectionne cet
-emplacement dans L-Connect 3 → HydroShift LCD → Style Express.
+Each theme replaces the Style Express slot chosen in its properties: select that
+slot in L-Connect 3 → HydroShift LCD → Style Express.
 
-En ligne de commande : installation (admin, une fois et après chaque mise à jour de L-Connect)
+From the command line: install (admin, once and after every L-Connect update)
 ```powershell
 .\scripts\install.ps1
 ```
-puis publications suivantes (sans droits admin)
+then the following publications (no admin rights)
 ```powershell
 python tools\publish.py
 ```
-et, dans L-Connect 3 → HydroShift LCD → Style Express, choisir l'emplacement du thème (ex. **Robot**).
+and, in L-Connect 3 → HydroShift LCD → Style Express, pick the theme's slot (e.g. **Robot**).
 
-Désinstaller :
+Uninstall:
 ```powershell
 .\scripts\uninstall.ps1
 ```
 
-## Feuille de route
-1. ✅ Format `theme.json` + moteur de rendu
-2. ✅ Éditeur visuel (placement à la souris, jauges, barres, textes, fonds, simulation des capteurs, installation)
-   - ✅ Jauges « tableau de bord » : compteurs à aiguille (sens normal / miroir), LED, 7 segments, graphique, zones de couleur
-   - ✅ Jauge linéaire / thermomètre, compteur à rouleaux, témoins lumineux, mémoire du maximum
-3. ✅ Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
-4. ✅ Gestion des thèmes (import/export .zip, corbeille) et des emplacements, publication instantanée sans droits admin avec rechargement à chaud sur l'écran
-   - ✅ Bibliothèque de thèmes commune à tous les utilisateurs (`%ProgramData%`)
-5. ✅ Polices personnalisées et effets de texte, bibliothèque commune d'images, vidéos et polices
-6. ✅ Interface traduisible (i18n), français et anglais
+## Roadmap
+1. ✅ `theme.json` format + rendering engine
+2. ✅ Visual editor (mouse placement, gauges, bars, texts, backgrounds, sensor simulation, install)
+   - ✅ “Dashboard” gauges: needle gauges (normal / mirrored), LEDs, 7 segments, chart, color zones
+   - ✅ Linear gauge / thermometer, rolling counter, indicator lights, peak hold
+3. ✅ Dynamic rules (thresholds, hysteresis) and continuous sensor → property bindings
+4. ✅ Theme management (.zip import/export, trash) and slot management, instant publishing without admin rights with hot reload on the screen
+   - ✅ Theme library shared by all users (`%ProgramData%`)
+5. ✅ Custom fonts and text effects, shared library of images, videos and fonts
+6. ✅ Translatable interface (i18n), French and English

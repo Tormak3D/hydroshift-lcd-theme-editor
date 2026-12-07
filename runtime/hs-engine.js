@@ -9,7 +9,7 @@
  *   inst.setVisible(bool);
  *   inst.destroy();
  *
- * Format reference: docs/THEME-FORMAT.md
+ * Format reference: docs/THEME-FORMAT.md (French: docs/THEME-FORMAT.fr.md)
  */
 (function (global) {
   'use strict';
