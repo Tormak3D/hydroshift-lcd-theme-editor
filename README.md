@@ -21,6 +21,9 @@ Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ gén
   (sens normal ou miroir), compte-tours, barre LED « shift light », afficheur 7 segments, jauge linéaire, thermomètre,
   compteur à rouleaux, témoins lumineux, graphique d'historique, cadres, images.
 - **Fonds** : couleur, image, GIF ou vidéo, avec filtres (teinte, saturation, luminosité, flou).
+  L'écran ne lit que les vidéos **WebM** (le navigateur de L-Connect n'a pas de décodeur H.264) : une vidéo MP4 / MOV
+  importée est convertie automatiquement en WebM par l'éditeur (en temps réel, garder l'onglet au premier plan), et un
+  bouton **Convertir en WebM** apparaît sous une vidéo MP4 déjà utilisée.
 - **Polices personnalisées** (`.ttf`, `.otf`, `.woff`) importées dans le thème, et **effets de texte** : contour, ombre portée,
   dégradé, italique, majuscules, effets animés (pulsation, néon qui grésille, glitch, vague).
 - **Zones de couleur** par seuil et **mémoire du maximum** sur les jauges.

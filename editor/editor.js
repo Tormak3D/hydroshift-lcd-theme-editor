@@ -656,7 +656,15 @@
         };
         fs.addEventListener('change', function () { onPick(fs.value); });
         var up = el('button', { text: 'Importer…', title: 'Ajouter un fichier à la bibliothèque commune (utilisable par tous les thèmes)', onclick: function () { uploadFile(f.accept, onPick); } });
-        wrap.append(labelEl, el('div', { class: 'row' }, [fs, up])); break;
+        wrap.append(labelEl, el('div', { class: 'row' }, [fs, up]));
+        if (cur && needsConversion(cur)) {
+          wrap.appendChild(el('div', { class: 'hint warn' }, [
+            '⚠ Vidéo MP4 : l’écran ne sait pas la lire (il reste noir). ',
+            el('button', { text: 'Convertir en WebM', onclick: function () {
+              convertExisting(cur).then(onPick).catch(function (e) { toast('Conversion impossible : ' + e.message, 5000); });
+            } })]));
+        }
+        break;
       }
     }
     return wrap;
@@ -1124,6 +1132,117 @@
   function loadShared() {
     return api('GET', '/api/media').then(function (list) { state.shared = list; }).catch(function () {});
   }
+  // ---------------------------------------------------------------- video conversion
+  // L-Connect's browser (CefSharp without proprietary codecs) cannot decode H.264: MP4 / MOV videos stay black
+  // on the screen. The editor's browser can play them, so it re-encodes them to WebM (VP9) in real time.
+  function needsConversion(name, type) {
+    return /\.(mp4|m4v|mov|mkv|avi)$/i.test(name || '') || (/^video\//.test(type || '') && !/webm/.test(type || ''));
+  }
+  // MediaRecorder writes WebM without a duration: the video then never loops (it stops on its last frame).
+  // Adds Segment > Info > Duration (milliseconds, TimecodeScale 1 ms) to the file.
+  function fixWebmDuration(buffer, ms) {
+    var b = new Uint8Array(buffer);
+    function idAt(p) { var f = b[p], n = f & 0x80 ? 1 : f & 0x40 ? 2 : f & 0x20 ? 3 : 4, v = 0; for (var i = 0; i < n; i++) v = v * 256 + b[p + i]; return { n: n, v: v }; }
+    function sizeAt(p) {
+      var f = b[p], n = 1, m = 0x80;
+      while (n <= 8 && !(f & m)) { m >>= 1; n++; }
+      var v = f & (m - 1);
+      for (var i = 1; i < n; i++) v = v * 256 + b[p + i];
+      return { n: n, v: v, unknown: v === Math.pow(2, 7 * n) - 1 };
+    }
+    function size8(v) { var o = new Uint8Array(8); o[0] = 1; for (var i = 7; i >= 1; i--) { o[i] = v % 256; v = Math.floor(v / 256); } return o; }
+    var p = 0, id = idAt(p), sz = sizeAt(p + id.n);
+    if (id.v !== 0x1A45DFA3) return buffer;                      // not EBML
+    p += id.n + sz.n + sz.v;
+    id = idAt(p); var seg = sizeAt(p + id.n);
+    if (id.v !== 0x18538067) return buffer;                      // no Segment
+    var segSizePos = p + id.n, q = segSizePos + seg.n, end = seg.unknown ? b.length : Math.min(b.length, q + seg.v);
+    while (q < end) {
+      var cid = idAt(q), cs = sizeAt(q + cid.n), data = q + cid.n + cs.n;
+      if (cid.v === 0x1549A966) {                               // Info
+        for (var r = data; r < data + cs.v;) {
+          var iid = idAt(r), is = sizeAt(r + iid.n);
+          if (iid.v === 0x4489) return buffer;                  // already has a duration
+          r += iid.n + is.n + is.v;
+        }
+        var dur = new Uint8Array(11); dur[0] = 0x44; dur[1] = 0x89; dur[2] = 0x88;
+        new DataView(dur.buffer).setFloat64(3, ms, false);
+        var head = new Uint8Array(4 + 8); head.set(b.subarray(q, q + cid.n)); head.set(size8(cs.v + 11), cid.n);
+        head = head.subarray(0, cid.n + 8);
+        var out = [b.subarray(0, q), head, b.subarray(data, data + cs.v), dur, b.subarray(data + cs.v)];
+        if (!seg.unknown) {                                      // known Segment size: grow it
+          var delta = head.length + 11 - (cid.n + cs.n), ns = seg.v + delta, enc = new Uint8Array(seg.n);
+          enc[0] = (0x80 >> (seg.n - 1)) | Math.floor(ns / Math.pow(256, seg.n - 1));
+          for (var k = seg.n - 1, t = ns; k >= 1; k--) { enc[k] = t % 256; t = Math.floor(t / 256); }
+          out[0] = new Uint8Array(b.subarray(0, q)); out[0].set(enc, segSizePos);
+        }
+        return new Blob(out, { type: 'video/webm' });
+      }
+      if (cs.unknown) break;
+      q = data + cs.v;
+    }
+    return buffer;
+  }
+  function convertToWebm(source, label) {
+    return new Promise(function (resolve, reject) {
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { reject(new Error('navigateur sans MediaRecorder')); return; }
+      var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(function (m) { return MediaRecorder.isTypeSupported(m); });
+      if (!mime) { reject(new Error('le navigateur ne sait pas encoder en WebM')); return; }
+      var url = typeof source === 'string' ? source : URL.createObjectURL(source);
+      var v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      var cancelled = false, rec = null;
+      var bar = el('div', { class: 'convert-bar' }), txt = el('div', { text: 'Conversion de ' + label + ' en WebM pour l’écran…' });
+      var dlg = el('div', { class: 'modal convert-dlg' }, [el('div', { class: 'modal-box' }, [
+        el('h3', { text: 'Conversion vidéo' }),
+        el('p', { class: 'hint', text: 'L-Connect ne sait pas lire les vidéos MP4 (H.264) : l’éditeur la convertit en WebM. Ça prend la durée de la vidéo, garde cet onglet au premier plan.' }),
+        txt, el('div', { class: 'convert-track' }, [bar]),
+        el('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, [el('button', { text: 'Annuler', onclick: function () {
+          cancelled = true; try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* ignore */ }
+          finish(); reject(new Error('conversion annulée'));
+        } })])])]);
+      document.body.appendChild(dlg);
+      function finish() { v.pause(); dlg.remove(); if (typeof source !== 'string') URL.revokeObjectURL(url); }
+      v.onerror = function () { finish(); reject(new Error('vidéo illisible par ce navigateur')); };
+      v.onloadedmetadata = function () {
+        var k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+        var cv = document.createElement('canvas');
+        cv.width = Math.max(2, Math.round(v.videoWidth * k / 2) * 2); cv.height = Math.max(2, Math.round(v.videoHeight * k / 2) * 2);
+        var ctx = cv.getContext('2d');
+        var chunks = [];
+        rec = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 3000000 });
+        rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+        rec.onstop = function () {
+          if (cancelled) return;
+          var ms = v.duration * 1000;
+          finish();
+          new Blob(chunks, { type: 'video/webm' }).arrayBuffer().then(function (buf) {
+            var fixed = isFinite(ms) && ms > 0 ? fixWebmDuration(buf, ms) : buf;
+            resolve(fixed instanceof Blob ? fixed : new Blob([fixed], { type: 'video/webm' }));
+          }, reject);
+        };
+        var draw = function () {
+          if (cancelled || v.ended) return;
+          ctx.drawImage(v, 0, 0, cv.width, cv.height);
+          var pct = v.duration ? Math.min(100, Math.round(v.currentTime / v.duration * 100)) : 0;
+          bar.style.width = pct + '%'; txt.textContent = 'Conversion de ' + label + ' en WebM… ' + pct + ' %';
+          if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(draw); else requestAnimationFrame(draw);
+        };
+        v.onended = function () { ctx.drawImage(v, 0, 0, cv.width, cv.height); setTimeout(function () { if (rec.state !== 'inactive') rec.stop(); }, 150); };
+        v.play().then(function () { ctx.drawImage(v, 0, 0, cv.width, cv.height); rec.start(1000); draw(); })
+          .catch(function (e) { finish(); reject(e); });
+      };
+    });
+  }
+  // Converts a video already used by the theme (theme file or shared file) and returns its new "@shared/..." path
+  function convertExisting(src) {
+    var base = src.replace(/^@shared\//, '').replace(/\.[^.]+$/, '');
+    return fetch(resolve(src)).then(function (r) { if (!r.ok) throw new Error('fichier introuvable'); return r.blob(); })
+      .then(function (blob) { return convertToWebm(blob, base); })
+      .then(function (webm) { return api('PUT', '/api/media/' + encodeURIComponent(base + '.webm'), webm, true); })
+      .then(function (res) { return loadShared().then(function () { toast('Vidéo convertie : ' + res.name, 3500); return res.src; }); });
+  }
+
   function uploadFile(accept, cb) {
     var input = $('fileInput');
     input.accept = accept || '';
@@ -1131,8 +1250,15 @@
     input.onchange = function () {
       var file = input.files[0]; if (!file) return;
       var name = file.name.replace(/[^\w .()-]/g, '_');
-      $('status').textContent = 'Import de ' + name + '…';
-      api('PUT', '/api/media/' + encodeURIComponent(name), file, true)
+      var body = Promise.resolve(file);
+      if (needsConversion(name, file.type)) {
+        name = name.replace(/\.[^.]+$/, '') + '.webm';
+        body = convertToWebm(file, file.name);
+      }
+      body.then(function (data) {
+        $('status').textContent = 'Import de ' + name + '…';
+        return api('PUT', '/api/media/' + encodeURIComponent(name), data, true);
+      })
         .then(function (res) {
           return loadShared().then(function () {
             cb(res.src);
@@ -1374,7 +1500,7 @@
 
   // ---------------------------------------------------------------- server version
   // The page is served fresh after an update, but the Python server keeps running its old code until restarted.
-  var SERVER_API = 5;
+  var SERVER_API = 6;
   function checkServer(info) {
     if ((info && info.api || 0) >= SERVER_API) return;
     var bar = $('updateBar');

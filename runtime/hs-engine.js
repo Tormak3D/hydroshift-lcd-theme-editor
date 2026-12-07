@@ -877,7 +877,19 @@
       this.node = null;
       if (type === 'video' && url) {
         var v = h('video', { position: 'absolute', inset: '0', width: '100%', height: '100%' }, this.layer);
-        v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.src = url;
+        v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+        // L-Connect's browser has no H.264 (MP4) decoder: say so on the screen instead of staying black
+        var layer = this.layer;
+        v.addEventListener('error', function () {
+          if (layer.querySelector('.hs-media-error')) return;
+          var m = h('div', { position: 'absolute', left: '40px', right: '40px', top: '200px', padding: '10px 12px',
+            background: 'rgba(0,0,0,0.75)', color: '#ff6b6b', font: 'bold 15px sans-serif', textAlign: 'center',
+            borderRadius: '8px', border: '1px solid #ff6b6b' }, layer);
+          m.className = 'hs-media-error';
+          m.textContent = 'Vidéo illisible ici' + (/\.mp4(\?|$)/i.test(url) ? ' (MP4 / H.264)' : '') +
+            ' : convertis-la en WebM dans l’éditeur.';
+        });
+        v.src = url;
         v.play && v.play().catch(function () {});
         this.node = v;
       } else if (type === 'image' && url) {
@@ -1077,7 +1089,7 @@
   };
 
   global.HSEngine = {
-    version: '0.3.0',
+    version: '0.3.1',
     SIZE: SIZE,
     TYPES: TYPES,
     formatClock: formatClock,

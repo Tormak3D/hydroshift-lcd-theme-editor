@@ -44,6 +44,9 @@ L'interface renvoie son profil au service à son ouverture.
   sélectionne cet emplacement, `hs-loader.js` affiche notre thème par-dessus l'app d'origine.
 
 ## Limites
+- Le navigateur de L-Connect (CefSharp, Chromium 126, sans codecs propriétaires) ne décode pas le H.264 : une vidéo MP4
+  reste noire. Les médias d'origine sont en WebM ; l'éditeur convertit les MP4 en WebM (VP9, MediaRecorder) et le moteur
+  affiche un message sur l'écran quand une vidéo est illisible.
 - Les mises à jour de L-Connect réécrivent `ga2v` → relancer `scripts/install.ps1`.
 - `Program Files` exige les droits admin.
 - Pas de 7ᵉ entrée dans la liste sans modifier l'exécutable.

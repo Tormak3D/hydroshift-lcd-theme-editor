@@ -79,6 +79,10 @@ def collect(themes_dir):
                 slot = None
             else:
                 slots[slot] = tid
+        mp4 = sorted(set(re.findall(r'"([^"]+\.(?:mp4|m4v|mov))"', json.dumps(theme, ensure_ascii=False), re.I)))
+        if mp4:
+            warnings.append(f"« {tid} » utilise une vidéo MP4 ({', '.join(m.replace(SHARED, '') for m in mp4)}) : "
+                            "l'écran ne sait pas la lire (noir). Convertis-la en WebM dans l'éditeur.")
         out.append({"id": tid, "dir": name, "path": path, "slot": slot, "theme": theme, "shared": shared_refs(theme)})
     return out, warnings
 

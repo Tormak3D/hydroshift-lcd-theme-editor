@@ -173,3 +173,8 @@ header button, header select { white-space: nowrap; }
 .notice-bar { background: #3a2a10; color: #ffd28a; border-bottom: 1px solid #6b4a14; padding: 7px 14px; font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .notice-bar[hidden] { display: none; }
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.convert-dlg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 200; }
+.convert-dlg .modal-box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; width: 420px; }
+.convert-dlg h3 { margin: 0 0 8px; }
+.convert-track { height: 8px; background: #262b36; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+.convert-bar { height: 100%; width: 0; background: #ff4fd8; transition: width .3s; }
