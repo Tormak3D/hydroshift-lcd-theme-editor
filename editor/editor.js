@@ -25,9 +25,9 @@
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function toast(msg, ms) {
-    var t = el('div', { class: 'toast', text: msg });
-    document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, ms || 2500);
+    var tt = el('div', { class: 'toast', text: msg });
+    document.body.appendChild(tt);
+    setTimeout(function () { tt.remove(); }, ms || 2500);
   }
   function api(method, url, body, raw) {
     var opt = { method: method, headers: {} };
@@ -37,7 +37,7 @@
     }
     return fetch(url, opt).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        if (!r.ok) throw new Error(j.error ? t(j.error, j.args) : 'HTTP ' + r.status);
         return j;
       });
     });
@@ -70,9 +70,9 @@
   }
   function elementName(e) {
     if (e.name) return e.name;
-    var t = S.TYPES[e.type];
+    var tt = S.TYPES[e.type];
     var extra = e.type === 'text' ? e.text : e.label || (e.sensor ? (S.SENSORS.find(function (s) { return s[0] === e.sensor; }) || [])[1] : '') || e.format || '';
-    return (extra ? extra + ' · ' : '') + (t ? t.label : e.type);
+    return (extra ? extra + ' · ' : '') + (tt ? tt.label : e.type);
   }
 
   // ---------------------------------------------------------------- history / dirty
@@ -104,7 +104,7 @@
     state.dirty = d;
     var st = $('status');
     st.className = d ? 'dirty' : '';
-    st.textContent = d ? '● modifications non enregistrées' : (state.dir ? 'enregistré' : '');
+    st.textContent = d ? t('● modifications non enregistrées') : (state.dir ? t('enregistré') : '');
     $('btnUndo').disabled = !state.undo.length;
     $('btnRedo').disabled = !state.redo.length;
   }
@@ -145,13 +145,13 @@
       s.input = r; s.out = out;
       box.appendChild(el('div', { class: 'sens' }, [el('label', null, [s.label, out]), r]));
     });
-    var t = 0;
+    var tt = 0;
     setInterval(function () {
       if (!$('simAnim').checked) return;
-      t += 0.06; var i = 0;
+      tt += 0.06; var i = 0;
       Object.keys(SIM).forEach(function (k) {
         var s = SIM[k];
-        s.value = Math.round(s.min + (s.max - s.min) * (0.5 + 0.45 * Math.sin(t + i++ * 1.3)));
+        s.value = Math.round(s.min + (s.max - s.min) * (0.5 + 0.45 * Math.sin(tt + i++ * 1.3)));
         s.input.value = s.value; s.out.textContent = s.value + ' ' + s.unit;
       });
       pushSensors();
@@ -313,7 +313,7 @@
   function moveSel(dir) {
     var i = indexOfSel(), els = state.theme.elements, j = i + dir;
     if (i < 0 || j < 0 || j >= els.length) return;
-    var t = els[i]; els[i] = els[j]; els[j] = t;
+    var tt = els[i]; els[i] = els[j]; els[j] = tt;
     rebuild(); commit();
   }
   function nudge(dx, dy) {
@@ -327,18 +327,18 @@
     box.innerHTML = '';
     if (!state.theme) return;
     var els = state.theme.elements;
-    if (!els.length) { box.appendChild(el('div', { class: 'empty', text: 'Aucun élément. Ajoute-en un depuis la palette.' })); }
+    if (!els.length) { box.appendChild(el('div', { class: 'empty', text: t('Aucun élément. Ajoute-en un depuis la palette.') })); }
     for (var i = els.length - 1; i >= 0; i--) (function (e) {
-      var t = S.TYPES[e.type] || {};
-      var eye = el('button', { class: 'eye', title: e.hidden ? 'Afficher' : 'Masquer', text: e.hidden ? '◌' : '●',
+      var tt = S.TYPES[e.type] || {};
+      var eye = el('button', { class: 'eye', title: e.hidden ? t('Afficher') : t('Masquer'), text: e.hidden ? '◌' : '●',
         onclick: function (ev) { ev.stopPropagation(); e.hidden = !e.hidden; if (!e.hidden) delete e.hidden; refresh(); commit(); } });
-      var nm = el('span', { class: 'nm', text: elementName(e), title: 'Double-clic pour renommer' });
+      var nm = el('span', { class: 'nm', text: elementName(e), title: t('Double-clic pour renommer') });
       var row = el('div', { class: 'layer' + (e.id === state.sel ? ' sel' : '') + (e.hidden ? ' hidden' : ''),
         onclick: function () { select(e.id); },
         ondblclick: function (ev) { ev.stopPropagation(); startRename(e, nm); },
         onmouseenter: function () { hoverId = e.id; renderOverlay(); },
         onmouseleave: function () { hoverId = null; renderOverlay(); } },
-        [el('span', { class: 'ic', text: t.icon || '?' }), nm, eye]);
+        [el('span', { class: 'ic', text: tt.icon || '?' }), nm, eye]);
       row.dataset.id = e.id;
       box.appendChild(row);
     })(els[i]);
@@ -401,13 +401,13 @@
 
   function colorInput(value, onInput, onChange) {
     var pick = el('input', { type: 'color', value: hexOf(value) });
-    var txt = el('input', { type: 'text', value: value || '', placeholder: '#rrggbb ou rgba()' });
+    var txt = el('input', { type: 'text', value: value || '', placeholder: t('#rrggbb ou rgba()') });
     var changed = function () { rememberColor(txt.value); onChange(); };
     pick.addEventListener('input', function () { txt.value = withAlpha(pick.value, txt.value); onInput(txt.value); });
     pick.addEventListener('change', changed);
     txt.addEventListener('input', function () { pick.value = hexOf(txt.value); onInput(txt.value); });
     txt.addEventListener('change', changed);
-    var pal = el('button', { class: 'pal-btn', title: 'Couleurs favorites et récentes', text: '◐',
+    var pal = el('button', { class: 'pal-btn', title: t('Couleurs favorites et récentes'), text: '◐',
       onclick: function (ev) {
         ev.stopPropagation();
         openPalette(pal, function () { return txt.value; }, function (c) {
@@ -463,10 +463,10 @@
       pop.innerHTML = '';
       var favs = (state.theme && state.theme.palette) || [];
       // favourites of this theme
-      pop.appendChild(el('div', { class: 'pal-title', text: '★ Favoris du thème' }));
+      pop.appendChild(el('div', { class: 'pal-title', text: t('★ Favoris du thème') }));
       var fr = el('div', { class: 'pal-row' });
       favs.forEach(function (c, i) {
-        var sw = swatch(c, pickAndClose, 'Clic droit : retirer des favoris');
+        var sw = swatch(c, pickAndClose, t('Clic droit : retirer des favoris'));
         sw.addEventListener('contextmenu', function (ev) {
           ev.preventDefault();
           favs.splice(i, 1);
@@ -476,7 +476,7 @@
         fr.appendChild(sw);
       });
       var cur = getCurrent();
-      var add = el('button', { class: 'swatch add', text: '+', title: isColor(cur) ? 'Ajouter ' + cur + ' aux favoris' : 'Choisis d\'abord une couleur' });
+      var add = el('button', { class: 'swatch add', text: '+', title: isColor(cur) ? t('Ajouter {color} aux favoris', { color: cur }) : t('Choisis d\'abord une couleur') });
       add.disabled = !isColor(cur) || favs.some(function (x) { return normColor(x) === normColor(cur); });
       add.addEventListener('click', function (ev) {
         ev.stopPropagation();
@@ -485,11 +485,11 @@
       });
       fr.appendChild(add);
       pop.appendChild(fr);
-      if (!favs.length) pop.appendChild(el('div', { class: 'pal-hint', text: '« + » ajoute la couleur actuelle. Clic droit sur une pastille pour la retirer. Les favoris sont enregistrés avec le thème.' }));
+      if (!favs.length) pop.appendChild(el('div', { class: 'pal-hint', text: t('« + » ajoute la couleur actuelle. Clic droit sur une pastille pour la retirer. Les favoris sont enregistrés avec le thème.') }));
       // recent
       var rec = recentColors();
       if (rec.length) {
-        pop.appendChild(el('div', { class: 'pal-title', text: '🕘 Récentes' }));
+        pop.appendChild(el('div', { class: 'pal-title', text: t('🕘 Récentes') }));
         var rr = el('div', { class: 'pal-row' });
         rec.forEach(function (c) { rr.appendChild(swatch(c, pickAndClose)); });
         pop.appendChild(rr);
@@ -497,7 +497,7 @@
       // used in this theme
       var used = themeColors();
       if (used.length) {
-        pop.appendChild(el('div', { class: 'pal-title', text: '🎨 Utilisées dans ce thème' }));
+        pop.appendChild(el('div', { class: 'pal-title', text: t('🎨 Utilisées dans ce thème') }));
         var ur = el('div', { class: 'pal-row' });
         used.forEach(function (c) { ur.appendChild(swatch(c, pickAndClose)); });
         pop.appendChild(ur);
@@ -539,10 +539,10 @@
         wrap.append(labelEl, el('div', { class: 'row' }, [r, out])); break;
       }
       case 'text': {
-        var t = el('input', { type: 'text', value: cur || '', placeholder: f.placeholder });
-        t.addEventListener('input', function () { set(t.value.trim() ? t.value : undefined); });
-        t.addEventListener('change', function () { done(); if (f.key === 'name' && !f.target) renderProps(); });
-        wrap.append(labelEl, t); break;
+        var tt = el('input', { type: 'text', value: cur || '', placeholder: f.placeholder });
+        tt.addEventListener('input', function () { set(tt.value.trim() ? tt.value : undefined); });
+        tt.addEventListener('change', function () { done(); if (f.key === 'name' && !f.target) renderProps(); });
+        wrap.append(labelEl, tt); break;
       }
       case 'textarea': {
         var ta = el('textarea', null); ta.value = cur || '';
@@ -560,11 +560,11 @@
         // f.auto: the value true means "same color as the element" (e.g. LED glow)
         var isAuto = cur === true;
         var ci = colorInput(isAuto || cur === undefined ? (f.optional ? '' : f.def) : String(cur), function (v) { set(v || undefined); }, done);
-        if (isAuto) ci.txt.placeholder = 'auto (même couleur)';
+        if (isAuto) ci.txt.placeholder = t('auto (même couleur)');
         var row = el('div', { class: 'row' }, [ci.pick, ci.txt]);
-        if (f.auto) row.appendChild(el('button', { class: 'clear' + (isAuto ? ' on' : ''), title: 'Même couleur que l\'élément', text: 'Auto',
+        if (f.auto) row.appendChild(el('button', { class: 'clear' + (isAuto ? ' on' : ''), title: t('Même couleur que l\'élément'), text: t('Auto'),
           onclick: function () { set(true); done(); renderProps(); } }));
-        if (f.optional) row.appendChild(el('button', { class: 'clear', title: 'Aucun', text: '✕',
+        if (f.optional) row.appendChild(el('button', { class: 'clear', title: t('Aucun'), text: '✕',
           onclick: function () { ci.txt.value = ''; set(undefined); done(); if (isAuto) renderProps(); } }));
         wrap.append(labelEl, row); break;
       }
@@ -578,7 +578,7 @@
           if (list.length > 1) r2.appendChild(el('button', { class: 'clear', text: '✕', onclick: function () { list.splice(i, 1); apply(true); } }));
           lw.appendChild(r2);
         });
-        lw.appendChild(el('button', { text: '+ couleur', onclick: function () { list.push(list[list.length - 1]); apply(true); } }));
+        lw.appendChild(el('button', { text: t('+ couleur'), onclick: function () { list.push(list[list.length - 1]); apply(true); } }));
         wrap.append(labelEl, lw); break;
       }
       case 'zones': {
@@ -592,14 +592,14 @@
           if (structural) { done(); renderProps(); }
         };
         zl.forEach(function (z, i) {
-          var num = el('input', { type: 'number', value: z.from, title: 'À partir de', step: 'any' });
+          var num = el('input', { type: 'number', value: z.from, title: t('À partir de'), step: 'any' });
           num.addEventListener('input', function () { if (num.value !== '') { z.from = +num.value; obj[f.key] = zl.map(function (q) { return { from: q.from, color: q.color }; }); refresh(); } });
           num.addEventListener('change', function () { zApply(true); });
           var zc = colorInput(z.color, function (v) { z.color = v; zApply(); }, done);
           zw.appendChild(el('div', { class: 'row zone' }, [el('span', { class: 'zone-from', text: '≥' }), num, zc.pick, zc.txt,
-            el('button', { class: 'clear', text: '✕', title: 'Supprimer la zone', onclick: function () { zl.splice(i, 1); zApply(true); } })]));
+            el('button', { class: 'clear', text: '✕', title: t('Supprimer la zone'), onclick: function () { zl.splice(i, 1); zApply(true); } })]));
         });
-        zw.appendChild(el('button', { text: '+ zone', onclick: function () {
+        zw.appendChild(el('button', { text: t('+ zone'), onclick: function () {
           var lo = typeof e.min === 'number' ? e.min : 0, hi = typeof e.max === 'number' ? e.max : 100;
           var last = zl.length ? zl[zl.length - 1].from : lo + (hi - lo) * 0.6;
           var from = zl.length ? Math.min(hi, last + (hi - last) / 2) : last;
@@ -611,7 +611,7 @@
       case 'sensor':
       case 'font': {
         var opts = f.kind === 'sensor' ? S.SENSORS : f.kind === 'font'
-          ? [['', 'Par défaut (sans-serif)']].concat(themeFonts().map(function (x) { return [x, x + ' (police du thème)']; }),
+          ? [['', t('Par défaut (sans-serif)')]].concat(themeFonts().map(function (x) { return [x, t('{font} (police du thème)', { font: x })]; }),
               state.fonts.filter(function (x) { return themeFonts().indexOf(x) < 0; }).map(function (x) { return [x, x]; }))
           : f.options;
         var sel = el('select');
@@ -635,16 +635,16 @@
       }
       case 'file': {
         var fs = el('select');
-        fs.appendChild(el('option', { value: '', text: '(aucun)' }));
+        fs.appendChild(el('option', { value: '', text: t('(aucun)') }));
         var okType = function (n) { return !FONT_RE.test(n) && (!f.accept || f.accept.indexOf('video') >= 0 || !/\.(mp4|webm)$/i.test(n)); };
-        var g0 = el('optgroup', { label: 'Bibliothèque commune (tous les thèmes)' });
+        var g0 = el('optgroup', { label: t('Bibliothèque commune (tous les thèmes)') });
         state.shared.filter(function (m) { return okType(m.name); })
           .forEach(function (m) { g0.appendChild(el('option', { value: SHARED + m.name, text: m.name })); });
         if (g0.children.length) fs.appendChild(g0);
-        var g1 = el('optgroup', { label: 'Fichiers de ce thème' });
+        var g1 = el('optgroup', { label: t('Fichiers de ce thème') });
         state.files.filter(okType).forEach(function (n) { g1.appendChild(el('option', { value: n, text: n })); });
         if (g1.children.length) fs.appendChild(g1);
-        var g2 = el('optgroup', { label: 'Médias L-Connect' });
+        var g2 = el('optgroup', { label: t('Médias L-Connect') });
         state.ga2vMedia.filter(function (m) { return !f.accept || f.accept.indexOf('video') >= 0 || !/\.(mp4|webm)$/i.test(m); })
           .forEach(function (m) { g2.appendChild(el('option', { value: m, text: m.replace('@ga2v/', '') })); });
         fs.appendChild(g2);
@@ -655,13 +655,13 @@
           set(v || undefined); done(); renderProps();
         };
         fs.addEventListener('change', function () { onPick(fs.value); });
-        var up = el('button', { text: 'Importer…', title: 'Ajouter un fichier à la bibliothèque commune (utilisable par tous les thèmes)', onclick: function () { uploadFile(f.accept, onPick); } });
+        var up = el('button', { text: t('Importer…'), title: t('Ajouter un fichier à la bibliothèque commune (utilisable par tous les thèmes)'), onclick: function () { uploadFile(f.accept, onPick); } });
         wrap.append(labelEl, el('div', { class: 'row' }, [fs, up]));
         if (cur && needsConversion(cur)) {
           wrap.appendChild(el('div', { class: 'hint warn' }, [
-            '⚠ Vidéo MP4 : l’écran ne sait pas la lire (il reste noir). ',
-            el('button', { text: 'Convertir en WebM', onclick: function () {
-              convertExisting(cur).then(onPick).catch(function (e) { toast('Conversion impossible : ' + e.message, 5000); });
+            t('⚠ Vidéo MP4 : l’écran ne sait pas la lire (il reste noir).') + ' ',
+            el('button', { text: t('Convertir en WebM'), onclick: function () {
+              convertExisting(cur).then(onPick).catch(function (e) { toast(t('Conversion impossible : {msg}', { msg: e.message }), 5000); });
             } })]));
         }
         break;
@@ -691,32 +691,32 @@
     if (rule) { renderRuleEditor(rule, box, title); return; }
     var e = selected();
     if (!e) {
-      title.append('Thème', el('small', { text: state.dir }));
+      title.append(t('Thème'), el('small', { text: state.dir }));
       renderGroups(slotAwareGroups(), null);
       var clash = slotUsers(state.theme.slot);
       if (clash.length) {
         var themeGroup = box.querySelector('.group .fields');
-        if (themeGroup) themeGroup.appendChild(el('div', { class: 'hint warn', text: '⚠ L’emplacement ' + state.theme.slot + ' est aussi choisi par « ' +
-          clash.join(' », « ') + ' ». À l’installation, seul le premier dossier par ordre alphabétique le garde : choisis un autre emplacement pour l’un des deux.' }));
+        if (themeGroup) themeGroup.appendChild(el('div', { class: 'hint warn', text: t('⚠ L’emplacement {slot} est aussi choisi par « {themes} ». À l’installation, seul le premier dossier par ordre alphabétique le garde : choisis un autre emplacement pour l’un des deux.',
+          { slot: state.theme.slot, themes: clash.join(' », « ') }) }));
       }
       box.appendChild(fontsGroup());
       if (state.files.length) box.appendChild(themeFilesGroup());
       box.appendChild(bindingsGroup(targetObj({ target: 'bg' }), bindableProps('@background'),
-        'Liaisons du fond', 'Ex. : la teinte de la vidéo suit la température du CPU.'));
-      box.appendChild(el('div', { class: 'hint', text: 'Clique sur un élément de l\'écran pour le modifier. Glisser = déplacer, poignées = redimensionner (Maj = garder les proportions), flèches = 1 px (Maj = 10 px).' }));
+        t('Liaisons du fond'), t('Ex. : la teinte de la vidéo suit la température du CPU.')));
+      box.appendChild(el('div', { class: 'hint', text: t('Clique sur un élément de l\'écran pour le modifier. Glisser = déplacer, poignées = redimensionner (Maj = garder les proportions), flèches = 1 px (Maj = 10 px).') }));
       return;
     }
-    var t = S.TYPES[e.type];
-    title.append(elementName(e), el('small', { text: t ? t.label : e.type }));
-    renderGroups([{ title: 'Calque', fields: [{ key: 'name', label: 'Nom du calque', kind: 'text', placeholder: elementName(Object.assign({}, e, { name: undefined })) }] }]
-      .concat(t ? t.groups : []), e);
-    box.appendChild(bindingsGroup(e, bindableProps(e.id), 'Liaisons capteur',
-      'Une propriété suit un capteur en continu. Ex. : l\'opacité passe de 0,2 à 1 quand la charge GPU monte.'));
+    var tt = S.TYPES[e.type];
+    title.append(elementName(e), el('small', { text: tt ? tt.label : e.type }));
+    renderGroups([{ title: t('Calque'), fields: [{ key: 'name', label: t('Nom du calque'), kind: 'text', placeholder: elementName(Object.assign({}, e, { name: undefined })) }] }]
+      .concat(tt ? tt.groups : []), e);
+    box.appendChild(bindingsGroup(e, bindableProps(e.id), t('Liaisons capteur'),
+      t('Une propriété suit un capteur en continu. Ex. : l\'opacité passe de 0,2 à 1 quand la charge GPU monte.')));
     var used = (state.theme.rules || []).filter(function (r) { return (r.actions || []).some(function (a) { return a.target === e.id; }); });
     if (used.length) {
       var lst = el('div', { class: 'fields' });
-      used.forEach(function (r) { lst.appendChild(el('button', { class: 'linkbtn', text: '⚡ ' + (r.name || 'Règle'), onclick: function () { selectRule(r.id); } })); });
-      box.appendChild(el('div', { class: 'group' }, [el('h3', { text: 'Règles qui modifient ce calque' }), lst]));
+      used.forEach(function (r) { lst.appendChild(el('button', { class: 'linkbtn', text: '⚡ ' + (r.name || t('Règle')), onclick: function () { selectRule(r.id); } })); });
+      box.appendChild(el('div', { class: 'group' }, [el('h3', { text: t('Règles qui modifient ce calque') }), lst]));
     }
   }
 
@@ -724,9 +724,9 @@
   // theme.rules: when the conditions hold (with hysteresis), the actions override element / background properties.
   var OPS = [['>=', '≥'], ['>', '>'], ['<=', '≤'], ['<', '<']];
   var COMMON_PROPS = [
-    { key: 'hidden', label: 'Masqué', kind: 'check' },
-    { key: 'blink', label: 'Clignote', kind: 'check' },
-    { key: 'blinkSpeed', label: 'Période du clignotement (s)', kind: 'number', step: 0.1, def: 0.8 }];
+    { key: 'hidden', label: t('Masqué'), kind: 'check' },
+    { key: 'blink', label: t('Clignote'), kind: 'check' },
+    { key: 'blinkSpeed', label: t('Période du clignotement (s)'), kind: 'number', step: 0.1, def: 0.8 }];
   var BG_TARGET = '@background';
 
   function selectedRule() {
@@ -753,10 +753,10 @@
       }); });
       return out;
     }
-    var e = findEl(target), t = e && S.TYPES[e.type];
-    if (!t) return out;
-    t.groups.forEach(function (g) { g.fields.forEach(function (f) { add(f, f.key, g.title); }); });
-    COMMON_PROPS.forEach(function (f) { if (e.type !== 'indicator' || f.key === 'hidden') add(f, f.key, 'Effets'); });
+    var e = findEl(target), tt = e && S.TYPES[e.type];
+    if (!tt) return out;
+    tt.groups.forEach(function (g) { g.fields.forEach(function (f) { add(f, f.key, g.title); }); });
+    COMMON_PROPS.forEach(function (f) { if (e.type !== 'indicator' || f.key === 'hidden') add(f, f.key, t('Effets')); });
     return out;
   }
   function bindableProps(target) {
@@ -771,7 +771,7 @@
     return o === undefined ? undefined : clone(o);
   }
   function targetOptions() {
-    return [[BG_TARGET, '🖼 Fond']].concat(state.theme.elements.slice().reverse().map(function (e) {
+    return [[BG_TARGET, t('🖼 Fond')]].concat(state.theme.elements.slice().reverse().map(function (e) {
       return [e.id, ((S.TYPES[e.type] || {}).icon || '') + ' ' + elementName(e)];
     }));
   }
@@ -803,7 +803,7 @@
     var rules = state.theme.rules || (state.theme.rules = []);
     var id = uniqueRuleId();
     var first = state.theme.elements[state.theme.elements.length - 1];
-    var r = { id: id, name: 'Alerte ' + (rules.length + 1), match: 'all', hysteresis: 2,
+    var r = { id: id, name: t('Alerte {n}', { n: rules.length + 1 }), match: 'all', hysteresis: 2,
       when: [{ sensor: 'CPUTemperature', op: '>=', value: 85 }], actions: [] };
     if (first) r.actions.push(newAction(first.id));
     rules.push(r);
@@ -820,7 +820,7 @@
   function deleteRule(id) {
     var rules = state.theme.rules || [];
     var i = rules.findIndex(function (r) { return r.id === id; });
-    if (i < 0 || !confirm('Supprimer la règle « ' + (rules[i].name || id) + ' » ?')) return;
+    if (i < 0 || !confirm(t('Supprimer la règle « {name} » ?', { name: rules[i].name || id }))) return;
     rules.splice(i, 1);
     if (!rules.length) delete state.theme.rules;
     delete state.forced[id];
@@ -843,14 +843,14 @@
     box.innerHTML = '';
     if (!state.theme) return;
     var rules = state.theme.rules || [];
-    if (!rules.length) { box.appendChild(el('div', { class: 'empty', text: 'Aucune règle. Une règle change l\'apparence quand un capteur passe un seuil.' })); return; }
+    if (!rules.length) { box.appendChild(el('div', { class: 'empty', text: t('Aucune règle. Une règle change l\'apparence quand un capteur passe un seuil.') })); return; }
     rules.forEach(function (r) {
       var forced = !!state.forced[r.id];
       var row = el('div', { class: 'layer rule' + (state.selRule === r.id ? ' sel' : '') + (r.enabled === false ? ' hidden' : ''),
         onclick: function () { selectRule(r.id); } }, [
-        el('span', { class: 'dot', title: 'Voyant : allumé quand les capteurs déclenchent la règle' }),
+        el('span', { class: 'dot', title: t('Voyant : allumé quand les capteurs déclenchent la règle') }),
         el('span', { class: 'nm', text: r.name || r.id }),
-        el('button', { class: 'test' + (forced ? ' on' : ''), text: 'Tester', title: 'Forcer la règle dans l\'aperçu (n\'est pas enregistré)',
+        el('button', { class: 'test' + (forced ? ' on' : ''), text: t('Tester'), title: t('Forcer la règle dans l\'aperçu (n\'est pas enregistré)'),
           onclick: function (ev) { ev.stopPropagation(); toggleForce(r.id); } })]);
       row.dataset.rule = r.id;
       box.appendChild(row);
@@ -865,26 +865,26 @@
   }
 
   function renderRuleEditor(r, box, title) {
-    title.append('⚡ ' + (r.name || r.id), el('small', { text: 'règle dynamique' }));
-    var g = function (t, kids, hint) {
+    title.append('⚡ ' + (r.name || r.id), el('small', { text: t('règle dynamique') }));
+    var g = function (title, kids, hint) {
       var f = el('div', { class: 'fields' }, kids);
       if (hint) f.appendChild(el('div', { class: 'hint', text: hint }));
-      box.appendChild(el('div', { class: 'group' }, [el('h3', { text: t }), f]));
+      box.appendChild(el('div', { class: 'group' }, [el('h3', { text: title }), f]));
     };
-    var nameF = fieldEl({ key: 'name', label: 'Nom', kind: 'text' }, r);
+    var nameF = fieldEl({ key: 'name', label: t('Nom'), kind: 'text' }, r);
     nameF.querySelector('input').addEventListener('change', function () { renderProps(); });
-    g('Règle', [nameF, fieldEl({ key: 'enabled', label: 'Activée', kind: 'check', def: true }, r),
+    g(t('Règle'), [nameF, fieldEl({ key: 'enabled', label: t('Activée'), kind: 'check', def: true }, r),
       el('div', { class: 'row' }, [
-        el('button', { class: 'test' + (state.forced[r.id] ? ' on' : ''), text: state.forced[r.id] ? 'Test en cours (cliquer pour arrêter)' : 'Tester dans l\'aperçu',
+        el('button', { class: 'test' + (state.forced[r.id] ? ' on' : ''), text: state.forced[r.id] ? t('Test en cours (cliquer pour arrêter)') : t('Tester dans l\'aperçu'),
           onclick: function () { toggleForce(r.id); } }),
-        el('button', { text: 'Supprimer', onclick: function () { deleteRule(r.id); } })])]);
+        el('button', { text: t('Supprimer'), onclick: function () { deleteRule(r.id); } })])]);
 
     // conditions
     var when = r.when || (r.when = []);
     var ck = [];
     if (when.length > 1) {
-      ck.push(el('div', { class: 'field' }, [el('label', { text: 'Déclencher quand' }),
-        mkSelect([['all', 'toutes les conditions sont vraies'], ['any', 'au moins une condition est vraie']], r.match || 'all',
+      ck.push(el('div', { class: 'field' }, [el('label', { text: t('Déclencher quand') }),
+        mkSelect([['all', t('toutes les conditions sont vraies')], ['any', t('au moins une condition est vraie')]], r.match || 'all',
           function (v) { r.match = v; refresh(); commit(); })]));
     }
     when.forEach(function (c, i) {
@@ -892,20 +892,20 @@
       ck.push(el('div', { class: 'action' }, [
         el('div', { class: 'row' }, [
           mkSelect(S.SENSORS, c.sensor, function (v) { c.sensor = v; refresh(); commit(); renderProps(); }),
-          el('button', { class: 'clear', text: '✕', title: 'Retirer la condition', onclick: function () { when.splice(i, 1); refresh(); commit(); renderProps(); } })]),
+          el('button', { class: 'clear', text: '✕', title: t('Retirer la condition'), onclick: function () { when.splice(i, 1); refresh(); commit(); renderProps(); } })]),
         el('div', { class: 'row cond' }, [
           mkSelect(OPS, c.op || '>=', function (v) { c.op = v; refresh(); commit(); }, 'op'),
           mkNumber(c.value, function (v) { c.value = v; }),
           el('span', { class: 'arrow', text: unit })])]));
     });
-    ck.push(el('button', { text: '+ condition', onclick: function () {
+    ck.push(el('button', { text: t('+ condition'), onclick: function () {
       var last = when[when.length - 1];
       when.push(last ? clone(last) : { sensor: 'CPUTemperature', op: '>=', value: 85 });
       refresh(); commit(); renderProps();
     } }));
-    var hy = el('div', { class: 'field half' }, [el('label', { text: 'Hystérésis' }), mkNumber(r.hysteresis, function (v) { r.hysteresis = v; }, '0')]);
+    var hy = el('div', { class: 'field half' }, [el('label', { text: t('Hystérésis') }), mkNumber(r.hysteresis, function (v) { r.hysteresis = v; }, '0')]);
     ck.push(hy);
-    g('Condition', ck, 'Hystérésis : une fois active, la règle reste active jusqu\'à ce que la valeur repasse le seuil de cette marge (ex. allumée à 85, éteinte sous 83). Évite le clignotement autour du seuil.');
+    g(t('Condition'), ck, t('Hystérésis : une fois active, la règle reste active jusqu\'à ce que la valeur repasse le seuil de cette marge (ex. allumée à 85, éteinte sous 83). Évite le clignotement autour du seuil.'));
 
     // actions
     var acts = r.actions || (r.actions = []);
@@ -931,21 +931,21 @@
       });
       var head = el('div', { class: 'row' }, [
         mkSelect(targetOptions(), a.target, function (v) { acts[i] = newAction(v); refresh(); commit(); renderProps(); }),
-        el('button', { class: 'clear', text: '✕', title: 'Retirer l\'action', onclick: function () { acts.splice(i, 1); refresh(); commit(); renderProps(); } })]);
+        el('button', { class: 'clear', text: '✕', title: t('Retirer l\'action'), onclick: function () { acts.splice(i, 1); refresh(); commit(); renderProps(); } })]);
       var card = el('div', { class: 'action' }, [head, el('div', { class: 'row' }, [el('span', { class: 'arrow', text: '→' }), propSel])]);
       if (f) {
-        var vf = Object.assign({}, f, { key: 'value', label: f.kind === 'check' ? 'Oui' : 'devient', explicit: true });
+        var vf = Object.assign({}, f, { key: 'value', label: f.kind === 'check' ? t('Oui') : t('devient'), explicit: true });
         if (vf.kind === 'number') vf.optional = false;
         card.appendChild(fieldEl(vf, a));
       }
       ak.push(card);
     });
-    ak.push(el('button', { text: '+ action', onclick: function () {
+    ak.push(el('button', { text: t('+ action'), onclick: function () {
       var last = acts[acts.length - 1];
       var tgt = last ? last.target : (state.theme.elements.length ? state.theme.elements[state.theme.elements.length - 1].id : BG_TARGET);
       acts.push(newAction(tgt)); refresh(); commit(); renderProps();
     } }));
-    g('Quand la règle est active', ak, 'Les propriétés choisies remplacent les valeurs normales tant que la règle est active. Si plusieurs règles changent la même propriété, la dernière de la liste l\'emporte.');
+    g(t('Quand la règle est active'), ak, t('Les propriétés choisies remplacent les valeurs normales tant que la règle est active. Si plusieurs règles changent la même propriété, la dernière de la liste l\'emporte.'));
   }
 
   // Continuous bindings: [{ prop, sensor, in: [min, max], out: [from, to] }]
@@ -966,12 +966,12 @@
           var nf = catalog.find(function (c) { return c.key === v; });
           b.prop = v; b.out = defaultOut(owner, nf); save(true);
         }),
-        el('button', { class: 'clear', text: '✕', title: 'Retirer la liaison', onclick: function () { list.splice(i, 1); save(true); } })]));
-      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: 'suit' }),
+        el('button', { class: 'clear', text: '✕', title: t('Retirer la liaison'), onclick: function () { list.splice(i, 1); save(true); } })]));
+      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: t('suit') }),
         mkSelect(S.SENSORS, b.sensor, function (v) { b.sensor = v; b['in'] = (S.SENSOR_RANGE[v] || [0, 100]).slice(); save(true); })]));
       var inn = b['in'] || (b['in'] = [0, 100]);
-      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: 'de' }),
-        mkNumber(inn[0], function (v) { inn[0] = v === undefined ? 0 : v; }), el('span', { class: 'arrow', text: 'à' }),
+      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: t('de') }),
+        mkNumber(inn[0], function (v) { inn[0] = v === undefined ? 0 : v; }), el('span', { class: 'arrow', text: t('à') }),
         mkNumber(inn[1], function (v) { inn[1] = v === undefined ? 100 : v; })]));
       var out = b.out || (b.out = defaultOut(owner, f));
       var outEl = function (k) {
@@ -981,10 +981,10 @@
         }
         return mkNumber(out[k], function (v) { out[k] = v === undefined ? 0 : v; });
       };
-      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: '→' }), outEl(0), el('span', { class: 'arrow', text: 'à' }), outEl(1)]));
+      card.appendChild(el('div', { class: 'row' }, [el('span', { class: 'arrow', text: '→' }), outEl(0), el('span', { class: 'arrow', text: t('à') }), outEl(1)]));
       fields.appendChild(card);
     });
-    fields.appendChild(el('button', { text: '+ liaison', disabled: catalog.length ? undefined : 'disabled', onclick: function () {
+    fields.appendChild(el('button', { text: t('+ liaison'), disabled: catalog.length ? undefined : 'disabled', onclick: function () {
       var f = catalog.find(function (c) { return c.key === 'opacity'; }) || catalog.find(function (c) { return c.key === 'filter.hue'; }) || catalog[0];
       var sensor = owner.sensor || 'CPUTemperature';
       list.push({ prop: f.key, sensor: sensor, 'in': (S.SENSOR_RANGE[sensor] || [0, 100]).slice(), out: defaultOut(owner, f) });
@@ -1008,8 +1008,8 @@
   // Slots: show which other theme already uses each Style Express slot
   function slotUsers(slot) {
     if (!slot) return [];
-    return state.themeList.filter(function (t) { return t.dir !== state.dir && t.slot === slot; })
-      .map(function (t) { return t.name || t.dir; });
+    return state.themeList.filter(function (tt) { return tt.dir !== state.dir && tt.slot === slot; })
+      .map(function (tt) { return tt.name || tt.dir; });
   }
   function slotAwareGroups() {
     return S.BACKGROUND.map(function (g) {
@@ -1018,7 +1018,7 @@
         if (f.key !== 'slot') return f;
         return Object.assign({}, f, { options: f.options.map(function (o) {
           var u = slotUsers(o[0]);
-          return [o[0], o[1] + (u.length ? '  — utilisé par ' + u.join(', ') : '')];
+          return [o[0], o[1] + (u.length ? t('  — utilisé par {themes}', { themes: u.join(', ') }) : '')];
         }) });
       }) });
     });
@@ -1031,7 +1031,7 @@
     return ((state.theme && state.theme.fonts) || []).map(function (f) { return f.family; }).filter(Boolean);
   }
   function fontFamilyFrom(file) {
-    var base = file.replace(FONT_RE, '').replace(/[-_]+(regular|normal|book)$/i, '').replace(/[-_]+/g, ' ').trim() || 'Police';
+    var base = file.replace(FONT_RE, '').replace(/[-_]+(regular|normal|book)$/i, '').replace(/[-_]+/g, ' ').trim() || t('Police');
     var used = themeFonts().concat(state.fonts), name = base, n = 2;
     while (used.indexOf(name) >= 0) name = base + ' ' + n++;
     return name;
@@ -1048,45 +1048,45 @@
     var fields = el('div', { class: 'fields' });
     var save = function () { if (fonts.length) state.theme.fonts = fonts; else delete state.theme.fonts; rebuild(); commit(); };
     fonts.forEach(function (f, i) {
-      var name = el('input', { type: 'text', value: f.family || '', title: 'Nom de la police (celui des champs « Police »)' });
+      var name = el('input', { type: 'text', value: f.family || '', title: t('Nom de la police (celui des champs « Police »)') });
       name.addEventListener('change', function () {
         var v = name.value.trim().replace(/["\\]/g, '');
         if (!v || v === f.family) { name.value = f.family; return; }
-        if (themeFonts().indexOf(v) >= 0) { toast('Une police du thème porte déjà ce nom', 3000); name.value = f.family; return; }
+        if (themeFonts().indexOf(v) >= 0) { toast(t('Une police du thème porte déjà ce nom'), 3000); name.value = f.family; return; }
         renameFontUses(f.family, v); f.family = v; save();
       });
       var sample = el('div', { class: 'font-sample', text: 'Abc 0123 °C' });
       sample.style.fontFamily = '"' + (f.family || '') + '", sans-serif';
       var uses = state.theme.elements.filter(function (e) { return e.font === f.family; }).length;
       fields.appendChild(el('div', { class: 'action' }, [
-        el('div', { class: 'row' }, [name, el('button', { text: '✕', title: 'Retirer la police du thème (le fichier reste dans le dossier)', onclick: function () {
-          if (uses && !confirm('« ' + f.family + ' » est utilisée par ' + uses + ' élément(s), qui reprendront la police par défaut. Retirer ?')) return;
+        el('div', { class: 'row' }, [name, el('button', { text: '✕', title: t('Retirer la police du thème (le fichier reste dans le dossier)'), onclick: function () {
+          if (uses && !confirm(tn(uses, '« {font} » est utilisée par {n} élément, qui reprendra la police par défaut. Retirer ?', '« {font} » est utilisée par {n} éléments, qui reprendront la police par défaut. Retirer ?', { font: f.family }))) return;
           renameFontUses(f.family, undefined); fonts.splice(i, 1); save();
         } })]),
         sample,
-        el('div', { class: 'hint', text: (f.src.indexOf(SHARED) === 0 ? f.src.slice(SHARED.length) + ' (bibliothèque commune)' : f.src) +
-          (uses ? ' · utilisée par ' + uses + ' élément(s)' : ' · pas encore utilisée') })]));
+        el('div', { class: 'hint', text: (f.src.indexOf(SHARED) === 0 ? t('{file} (bibliothèque commune)', { file: f.src.slice(SHARED.length) }) : f.src) +
+          (uses ? tn(uses, ' · utilisée par {n} élément', ' · utilisée par {n} éléments') : t(' · pas encore utilisée')) })]));
     });
     var addFont = function (src) {
-      if (fonts.some(function (x) { return x.src === src; })) { rebuild(); toast('Cette police est déjà dans le thème'); return; }
+      if (fonts.some(function (x) { return x.src === src; })) { rebuild(); toast(t('Cette police est déjà dans le thème')); return; }
       fonts.push({ family: fontFamilyFrom(src.replace(SHARED, '')), src: src }); save();
     };
     var libFonts = state.shared.filter(function (m) { return FONT_RE.test(m.name) && !fonts.some(function (x) { return x.src === SHARED + m.name; }); });
     if (libFonts.length) {
       var pickLib = el('select');
-      pickLib.appendChild(el('option', { value: '', text: '+ Ajouter une police de la bibliothèque…' }));
+      pickLib.appendChild(el('option', { value: '', text: t('+ Ajouter une police de la bibliothèque…') }));
       libFonts.forEach(function (m) { pickLib.appendChild(el('option', { value: SHARED + m.name, text: m.name })); });
       pickLib.addEventListener('change', function () { if (pickLib.value) addFont(pickLib.value); });
       fields.appendChild(pickLib);
     }
-    fields.appendChild(el('button', { text: '+ Importer une police…', title: '.ttf, .otf, .woff ou .woff2', onclick: function () {
+    fields.appendChild(el('button', { text: t('+ Importer une police…'), title: t('.ttf, .otf, .woff ou .woff2'), onclick: function () {
       uploadFile('.ttf,.otf,.woff,.woff2', function (src) {
-        if (!src || !FONT_RE.test(src)) { toast('Ce n’est pas un fichier de police (.ttf, .otf, .woff, .woff2)', 4000); return; }
+        if (!src || !FONT_RE.test(src)) { toast(t('Ce n’est pas un fichier de police (.ttf, .otf, .woff, .woff2)'), 4000); return; }
         addFont(src);
       });
     } }));
-    if (!fonts.length) fields.appendChild(el('div', { class: 'hint', text: 'Ajoute tes propres polices (.ttf, .otf, .woff…) : elles vont dans la bibliothèque commune, réutilisables par tous tes thèmes, et apparaissent dans les champs « Police » des éléments.' }));
-    return el('div', { class: 'group' }, [el('h3', { text: 'Polices du thème' }), fields]);
+    if (!fonts.length) fields.appendChild(el('div', { class: 'hint', text: t('Ajoute tes propres polices (.ttf, .otf, .woff…) : elles vont dans la bibliothèque commune, réutilisables par tous tes thèmes, et apparaissent dans les champs « Police » des éléments.') }));
+    return el('div', { class: 'group' }, [el('h3', { text: t('Polices du thème') }), fields]);
   }
 
   // ---------------------------------------------------------------- files of the theme folder -> shared library
@@ -1098,31 +1098,30 @@
   }
   function shareFiles(names) {
     if (!names.length) return;
-    var msg = names.length === 1 ? '« ' + names[0] + ' »' : names.length + ' fichiers';
-    if (!confirm('Déplacer ' + msg + ' dans la bibliothèque commune ?\n\nTous tes thèmes pourront les utiliser. Ce thème est mis à jour et enregistré, ' +
-      'les originaux vont dans le dossier .trash de la bibliothèque. L’historique Annuler de ce thème est remis à zéro.')) return;
-    $('status').textContent = 'Déplacement vers la bibliothèque commune…';
+    var msg = names.length === 1 ? t('« {file} »', { file: names[0] }) : t('{n} fichiers', { n: names.length });
+    if (!confirm(t('Déplacer {what} dans la bibliothèque commune ?', { what: msg }) + '\n\n' + t('Tous tes thèmes pourront les utiliser. Ce thème est mis à jour et enregistré, les originaux vont dans le dossier .trash de la bibliothèque. L’historique Annuler de ce thème est remis à zéro.'))) return;
+    $('status').textContent = t('Déplacement vers la bibliothèque commune…');
     api('POST', '/api/themes/' + state.dir + '/share', { files: names, theme: state.theme }).then(function (res) {
       state.theme = res.theme; state.files = res.files;
       state.undo = []; state.redo = []; lastSnap = snapshot();
       return loadShared().then(function () {
         rebuild(); setDirty(false); refreshScreenStatus();
         var renamed = res.moved.filter(function (m) { return m.to !== m.from; }).map(function (m) { return m.from + ' → ' + m.to; });
-        toast(res.moved.length + ' fichier(s) dans la bibliothèque commune' + (renamed.length ? ' (renommés : ' + renamed.join(', ') + ')' : ''), 4500);
+        toast(tn(res.moved.length, '{n} fichier dans la bibliothèque commune', '{n} fichiers dans la bibliothèque commune') + (renamed.length ? t(' (renommés : {list})', { list: renamed.join(', ') }) : ''), 4500);
       });
-    }).catch(function (e) { toast('Déplacement impossible : ' + e.message, 4000); setDirty(state.dirty); });
+    }).catch(function (e) { toast(t('Déplacement impossible : {msg}', { msg: e.message }), 4000); setDirty(state.dirty); });
   }
   function themeFilesGroup() {
     var fields = el('div', { class: 'fields' });
     state.files.forEach(function (n) {
       var uses = fileUses(n);
       fields.appendChild(el('div', { class: 'row file-row' }, [
-        el('span', { class: 'file-name', text: n, title: n + (uses ? ' · utilisé ' + uses + ' fois' : ' · pas utilisé') }),
-        el('button', { text: '→ Commun', title: 'Déplacer dans la bibliothèque commune (utilisable par tous les thèmes)', onclick: function () { shareFiles([n]); } })]));
+        el('span', { class: 'file-name', text: n, title: n + (uses ? tn(uses, ' · utilisé {n} fois', ' · utilisé {n} fois') : t(' · pas utilisé')) }),
+        el('button', { text: t('→ Commun'), title: t('Déplacer dans la bibliothèque commune (utilisable par tous les thèmes)'), onclick: function () { shareFiles([n]); } })]));
     });
-    if (state.files.length > 1) fields.appendChild(el('button', { text: 'Tout déplacer dans la bibliothèque commune', onclick: function () { shareFiles(state.files.slice()); } }));
-    fields.appendChild(el('div', { class: 'hint', text: 'Fichiers rangés dans le dossier de ce thème seulement. Déplace-les dans la bibliothèque commune pour les réutiliser dans tes autres thèmes.' }));
-    return el('div', { class: 'group' }, [el('h3', { text: 'Fichiers de ce thème' }), fields]);
+    if (state.files.length > 1) fields.appendChild(el('button', { text: t('Tout déplacer dans la bibliothèque commune'), onclick: function () { shareFiles(state.files.slice()); } }));
+    fields.appendChild(el('div', { class: 'hint', text: t('Fichiers rangés dans le dossier de ce thème seulement. Déplace-les dans la bibliothèque commune pour les réutiliser dans tes autres thèmes.') }));
+    return el('div', { class: 'group' }, [el('h3', { text: t('Fichiers de ce thème') }), fields]);
   }
 
   // ---------------------------------------------------------------- files
@@ -1173,7 +1172,7 @@
         if (!seg.unknown) {                                      // known Segment size: grow it
           var delta = head.length + 11 - (cid.n + cs.n), ns = seg.v + delta, enc = new Uint8Array(seg.n);
           enc[0] = (0x80 >> (seg.n - 1)) | Math.floor(ns / Math.pow(256, seg.n - 1));
-          for (var k = seg.n - 1, t = ns; k >= 1; k--) { enc[k] = t % 256; t = Math.floor(t / 256); }
+          for (var k = seg.n - 1, tt = ns; k >= 1; k--) { enc[k] = tt % 256; tt = Math.floor(tt / 256); }
           out[0] = new Uint8Array(b.subarray(0, q)); out[0].set(enc, segSizePos);
         }
         return new Blob(out, { type: 'video/webm' });
@@ -1185,25 +1184,25 @@
   }
   function convertToWebm(source, label) {
     return new Promise(function (resolve, reject) {
-      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { reject(new Error('navigateur sans MediaRecorder')); return; }
+      if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) { reject(new Error(t('navigateur sans MediaRecorder'))); return; }
       var mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(function (m) { return MediaRecorder.isTypeSupported(m); });
-      if (!mime) { reject(new Error('le navigateur ne sait pas encoder en WebM')); return; }
+      if (!mime) { reject(new Error(t('le navigateur ne sait pas encoder en WebM'))); return; }
       var url = typeof source === 'string' ? source : URL.createObjectURL(source);
       var v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
       var cancelled = false, rec = null;
-      var bar = el('div', { class: 'convert-bar' }), txt = el('div', { text: 'Conversion de ' + label + ' en WebM pour l’écran…' });
+      var bar = el('div', { class: 'convert-bar' }), txt = el('div', { text: t('Conversion de {file} en WebM pour l’écran…', { file: label }) });
       var dlg = el('div', { class: 'modal convert-dlg' }, [el('div', { class: 'modal-box' }, [
-        el('h3', { text: 'Conversion vidéo' }),
-        el('p', { class: 'hint', text: 'L-Connect ne sait pas lire les vidéos MP4 (H.264) : l’éditeur la convertit en WebM. Ça prend la durée de la vidéo, garde cet onglet au premier plan.' }),
+        el('h3', { text: t('Conversion vidéo') }),
+        el('p', { class: 'hint', text: t('L-Connect ne sait pas lire les vidéos MP4 (H.264) : l’éditeur la convertit en WebM. Ça prend la durée de la vidéo, garde cet onglet au premier plan.') }),
         txt, el('div', { class: 'convert-track' }, [bar]),
-        el('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, [el('button', { text: 'Annuler', onclick: function () {
+        el('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, [el('button', { text: t('Annuler'), onclick: function () {
           cancelled = true; try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) { /* ignore */ }
-          finish(); reject(new Error('conversion annulée'));
+          finish(); reject(new Error(t('conversion annulée')));
         } })])])]);
       document.body.appendChild(dlg);
       function finish() { v.pause(); dlg.remove(); if (typeof source !== 'string') URL.revokeObjectURL(url); }
-      v.onerror = function () { finish(); reject(new Error('vidéo illisible par ce navigateur')); };
+      v.onerror = function () { finish(); reject(new Error(t('vidéo illisible par ce navigateur'))); };
       v.onloadedmetadata = function () {
         var k = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
         var cv = document.createElement('canvas');
@@ -1225,7 +1224,7 @@
           if (cancelled || v.ended) return;
           ctx.drawImage(v, 0, 0, cv.width, cv.height);
           var pct = v.duration ? Math.min(100, Math.round(v.currentTime / v.duration * 100)) : 0;
-          bar.style.width = pct + '%'; txt.textContent = 'Conversion de ' + label + ' en WebM… ' + pct + ' %';
+          bar.style.width = pct + '%'; txt.textContent = t('Conversion de {file} en WebM… {pct} %', { file: label, pct: pct });
           if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(draw); else requestAnimationFrame(draw);
         };
         v.onended = function () { ctx.drawImage(v, 0, 0, cv.width, cv.height); setTimeout(function () { if (rec.state !== 'inactive') rec.stop(); }, 150); };
@@ -1237,10 +1236,10 @@
   // Converts a video already used by the theme (theme file or shared file) and returns its new "@shared/..." path
   function convertExisting(src) {
     var base = src.replace(/^@shared\//, '').replace(/\.[^.]+$/, '');
-    return fetch(resolve(src)).then(function (r) { if (!r.ok) throw new Error('fichier introuvable'); return r.blob(); })
+    return fetch(resolve(src)).then(function (r) { if (!r.ok) throw new Error(t('fichier introuvable')); return r.blob(); })
       .then(function (blob) { return convertToWebm(blob, base); })
       .then(function (webm) { return api('PUT', '/api/media/' + encodeURIComponent(base + '.webm'), webm, true); })
-      .then(function (res) { return loadShared().then(function () { toast('Vidéo convertie : ' + res.name, 3500); return res.src; }); });
+      .then(function (res) { return loadShared().then(function () { toast(t('Vidéo convertie : {file}', { file: res.name }), 3500); return res.src; }); });
   }
 
   // Uploads one file to the shared library (videos converted to WebM first). Resolves with the server answer.
@@ -1252,7 +1251,7 @@
       body = convertToWebm(file, file.name);
     }
     return body.then(function (data) {
-      $('status').textContent = 'Import de ' + name + '…';
+      $('status').textContent = t('Import de {file}…', { file: name });
       return api('PUT', '/api/media/' + encodeURIComponent(name), data, true);
     }).then(function (res) {
       setDirty(state.dirty);
@@ -1261,8 +1260,8 @@
     });
   }
   function uploadToast(res) {
-    toast(res.reused ? res.name + ' était déjà dans la bibliothèque commune : réutilisé'
-      : res.name + ' ajouté à la bibliothèque commune' + (res.name !== res.asked ? ' (un autre fichier portait déjà ce nom)' : ''), 3500);
+    toast(res.reused ? t('{file} était déjà dans la bibliothèque commune : réutilisé', { file: res.name })
+      : t('{file} ajouté à la bibliothèque commune', { file: res.name }) + (res.name !== res.asked ? t(' (un autre fichier portait déjà ce nom)') : ''), 3500);
   }
   function uploadFile(accept, cb) {
     var input = $('fileInput');
@@ -1273,7 +1272,7 @@
       var file = input.files[0]; if (!file) return;
       uploadOne(file)
         .then(function (res) { return loadShared().then(function () { cb(res.src); uploadToast(res); }); })
-        .catch(function (err) { toast('Import impossible : ' + err.message, 4000); setDirty(state.dirty); });
+        .catch(function (err) { toast(t('Import impossible : {msg}', { msg: err.message }), 4000); setDirty(state.dirty); });
     };
     input.click();
   }
@@ -1281,8 +1280,11 @@
   // ---------------------------------------------------------------- shared library manager
   var FONT_PREVIEWS = {};
   function mediaKind(n) { return FONT_RE.test(n) ? 'font' : /\.(mp4|webm)$/i.test(n) ? 'video' : 'image'; }
-  function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(b / 1024)) + ' Ko'; }
-  function themeLabel(dir) { var t = state.themeList.find(function (x) { return x.dir === dir; }); return t ? (t.name || dir) : dir; }
+  function fmtSize(b) {
+    return b >= 1048576 ? t('{n} Mo', { n: (b / 1048576).toLocaleString(I18N.lang, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })
+      : t('{n} Ko', { n: Math.max(1, Math.round(b / 1024)) });
+  }
+  function themeLabel(dir) { var tt = state.themeList.find(function (x) { return x.dir === dir; }); return tt ? (tt.name || dir) : dir; }
   function openMedia() {
     $('mediaDlg').hidden = false;
     refreshThemeList().catch(function () {}).then(loadShared).then(renderMedia);
@@ -1301,10 +1303,10 @@
       return f === 'all' || mediaKind(m.name) === f;
     });
     var total = state.shared.reduce(function (a, m) { return a + m.size; }, 0);
-    $('mediaInfo').textContent = state.shared.length + ' fichier(s), ' + fmtSize(total) +
-      (items.length !== state.shared.length ? ' · ' + items.length + ' affiché(s)' : '');
+    $('mediaInfo').textContent = tn(state.shared.length, '{n} fichier, {size}', '{n} fichiers, {size}', { size: fmtSize(total) }) +
+      (items.length !== state.shared.length ? tn(items.length, ' · {n} affiché', ' · {n} affichés') : '');
     if (!items.length) {
-      list.appendChild(el('div', { class: 'empty', text: state.shared.length ? 'Aucun fichier ne correspond.' : 'La bibliothèque est vide : ajoute des images, vidéos ou polices.' }));
+      list.appendChild(el('div', { class: 'empty', text: state.shared.length ? t('Aucun fichier ne correspond.') : t('La bibliothèque est vide : ajoute des images, vidéos ou polices.') }));
       return;
     }
     items.forEach(function (m) { list.appendChild(mediaRow(m)); });
@@ -1335,8 +1337,8 @@
   function mediaRow(m) {
     var ext = (m.name.match(/\.[^.]+$/) || [''])[0], base = m.name.slice(0, m.name.length - ext.length);
     var nameEl = el('div', { class: 'media-name', text: m.name, title: m.name });
-    var meta = el('div', { class: 'hint', text: { image: 'Image', video: 'Vidéo', font: 'Police' }[mediaKind(m.name)] + ' · ' + fmtSize(m.size) + ' · ' +
-      (m.users.length ? 'utilisé par ' + m.users.map(themeLabel).join(', ') : 'pas utilisé') });
+    var meta = el('div', { class: 'hint', text: { image: t('Image'), video: t('Vidéo'), font: t('Police') }[mediaKind(m.name)] + ' · ' + fmtSize(m.size) + ' · ' +
+      (m.users.length ? t('utilisé par {themes}', { themes: m.users.map(themeLabel).join(', ') }) : t('pas utilisé')) });
     if (!m.users.length) meta.classList.add('unused');
     var info = el('div', { class: 'media-info' }, [nameEl, meta]);
     var startRename = function () {
@@ -1358,8 +1360,8 @@
     };
     nameEl.addEventListener('dblclick', startRename);
     return el('div', { class: 'media-row' }, [mediaThumb(m), info, el('div', { class: 'media-actions' }, [
-      el('button', { text: 'Renommer', onclick: startRename }),
-      el('button', { class: 'danger', text: 'Supprimer', onclick: function () { deleteMedia(m); } })])]);
+      el('button', { text: t('Renommer'), onclick: startRename }),
+      el('button', { class: 'danger', text: t('Supprimer'), onclick: function () { deleteMedia(m); } })])]);
   }
   // A rename also rewrites the theme open in the editor and its undo history
   function replaceSharedInMemory(oldName, newName) {
@@ -1374,21 +1376,21 @@
   function renameMedia(m, to) {
     api('POST', '/api/media/' + encodeURIComponent(m.name) + '/rename', { to: to }).then(function (res) {
       replaceSharedInMemory(m.name, res.name);
-      toast('Renommé en ' + res.name + (res.themes.length ? ' (thèmes mis à jour : ' + res.themes.map(themeLabel).join(', ') + ')' : ''), 4000);
+      toast(t('Renommé en {file}', { file: res.name }) + (res.themes.length ? t(' (thèmes mis à jour : {themes})', { themes: res.themes.map(themeLabel).join(', ') }) : ''), 4000);
       if (res.themes.length) refreshScreenStatus();
       return loadShared();
-    }).catch(function (e) { toast('Renommage impossible : ' + e.message, 4000); }).then(renderMedia);
+    }).catch(function (e) { toast(t('Renommage impossible : {msg}', { msg: e.message }), 4000); }).then(renderMedia);
   }
   function deleteMedia(m) {
     var msg = m.users.length
-      ? '« ' + m.name + ' » est utilisé par : ' + m.users.map(themeLabel).join(', ') + '.\nCes thèmes n’afficheront plus ce fichier. Supprimer quand même ?'
-      : 'Supprimer « ' + m.name + ' » ?';
-    if (!confirm(msg + '\n\nIl est déplacé dans le dossier media\\.trash (récupérable à la main).')) return;
+      ? t('« {file} » est utilisé par : {themes}.', { file: m.name, themes: m.users.map(themeLabel).join(', ') }) + '\n' + t('Ces thèmes n’afficheront plus ce fichier. Supprimer quand même ?')
+      : t('Supprimer « {file} » ?', { file: m.name });
+    if (!confirm(msg + '\n\n' + t('Il est déplacé dans le dossier media\\.trash (récupérable à la main).'))) return;
     api('DELETE', '/api/media/' + encodeURIComponent(m.name) + (m.users.length ? '?force=1' : '')).then(function () {
-      toast(m.name + ' supprimé (déplacé dans .trash)', 3000);
+      toast(t('{file} supprimé (déplacé dans .trash)', { file: m.name }), 3000);
       if (m.users.length) { rebuild(); refreshScreenStatus(); }
       return loadShared();
-    }).catch(function (e) { toast('Suppression impossible : ' + e.message, 4000); }).then(renderMedia);
+    }).catch(function (e) { toast(t('Suppression impossible : {msg}', { msg: e.message }), 4000); }).then(renderMedia);
   }
   function addMediaFiles() {
     var input = $('fileInput');
@@ -1405,7 +1407,7 @@
             .catch(function (e) { toast(file.name + ' : ' + e.message, 4000); });
         });
       }, Promise.resolve()).then(function () {
-        if (files.length > 1) toast(added + ' fichier(s) ajouté(s) à la bibliothèque commune', 3500);
+        if (files.length > 1) toast(tn(added, '{n} fichier ajouté à la bibliothèque commune', '{n} fichiers ajoutés à la bibliothèque commune'), 3500);
         setDirty(state.dirty);
         return loadShared();
       }).then(renderMedia);
@@ -1418,7 +1420,7 @@
     var sel = $('themeSel');
     if (list) {
       sel.innerHTML = '';
-      list.forEach(function (t) { sel.appendChild(el('option', { value: t.dir, text: (t.name || t.dir) + (t.slot ? '  [' + t.slot + ']' : '') })); });
+      list.forEach(function (tt) { sel.appendChild(el('option', { value: tt.dir, text: (tt.name || tt.dir) + (tt.slot ? '  [' + tt.slot + ']' : '') })); });
     } else if (state.theme) {
       var o = sel.querySelector('option[value="' + state.dir + '"]');
       if (o) o.textContent = (state.theme.name || state.dir) + (state.theme.slot ? '  [' + state.theme.slot + ']' : '');
@@ -1447,45 +1449,46 @@
   function save() {
     if (!state.theme) return Promise.resolve();
     return api('PUT', '/api/themes/' + state.dir + '/theme.json', state.theme)
-      .then(function () { setDirty(false); toast('Thème enregistré'); return refreshThemeList(); })
+      .then(function () { setDirty(false); toast(t('Thème enregistré')); return refreshThemeList(); })
       .then(function () { if (!selected() && !selectedRule()) renderProps(); refreshScreenStatus(); })
-      .catch(function (err) { $('status').className = 'err'; $('status').textContent = 'Erreur : ' + err.message; throw err; });
+      .catch(function (err) { $('status').className = 'err'; $('status').textContent = t('Erreur : {msg}', { msg: err.message }); throw err; });
   }
-  function confirmLeave() { return !state.dirty || confirm('Des modifications ne sont pas enregistrées. Continuer quand même ?'); }
+  function confirmLeave() { return !state.dirty || confirm(t('Des modifications ne sont pas enregistrées. Continuer quand même ?')); }
   function createTheme(from) {
-    var name = prompt(from ? 'Nom de la copie :' : 'Nom du nouveau thème :', from ? (state.theme.name || state.dir) + ' (copie)' : 'Mon thème');
+    var name = prompt(from ? t('Nom de la copie :') : t('Nom du nouveau thème :'), from ? t('{name} (copie)', { name: state.theme.name || state.dir }) : t('Mon thème'));
     if (!name) return;
     var dir = slug(name);
     api('POST', '/api/themes', { dir: dir, name: name, from: from || undefined })
       .then(function (r) { return refreshThemeList(r.dir).then(function () { return loadTheme(r.dir); }); })
-      .then(function () { toast('Thème « ' + name + ' » créé. Choisis son emplacement dans les propriétés du thème.', 4000); })
-      .catch(function (err) { toast('Création impossible : ' + err.message, 4000); });
+      .then(function () { toast(t('Thème « {name} » créé. Choisis son emplacement dans les propriétés du thème.', { name: name }), 4000); })
+      .catch(function (err) { toast(t('Création impossible : {msg}', { msg: err.message }), 4000); });
   }
   // ---------------------------------------------------------------- screen: publish / install / status
   var STATUS_TEXT = {
-    ok: ['ok', '● Écran à jour', 'Les thèmes enregistrés sont sur l\'écran.'],
-    outdated: ['outdated', '● Modifications non publiées', 'Clique sur « Publier sur l\'écran » (pas de droits admin, pas de redémarrage).'],
-    'needs-install': ['install', '● Installation admin requise', 'Une installation avec les droits admin est nécessaire une fois (ancienne version installée ou dossier non modifiable). Ensuite, publier sera instantané.'],
-    'install-outdated': ['install', '● Installation à mettre à jour', "L'installation dans L-Connect date d'une version précédente de l'outil. La publication marche encore ; clique ici pour la mettre à jour (droits admin, une fois)."],
-    'not-installed': ['install', '● Pas installé', 'Rien n\'est installé dans L-Connect (ou une mise à jour de L-Connect a tout effacé) : la publication lancera l\'installation admin.']
+    ok: ['ok', t('● Écran à jour'), t('Les thèmes enregistrés sont sur l\'écran.')],
+    outdated: ['outdated', t('● Modifications non publiées'), t('Clique sur « Publier sur l\'écran » (pas de droits admin, pas de redémarrage).')],
+    'needs-install': ['install', t('● Installation admin requise'), t('Une installation avec les droits admin est nécessaire une fois (ancienne version installée ou dossier non modifiable). Ensuite, publier sera instantané.')],
+    'install-outdated': ['install', t('● Installation à mettre à jour'), t('L\'installation dans L-Connect date d\'une version précédente de l\'outil. La publication marche encore ; clique ici pour la mettre à jour (droits admin, une fois).')],
+    'not-installed': ['install', t('● Pas installé'), t('Rien n\'est installé dans L-Connect (ou une mise à jour de L-Connect a tout effacé) : la publication lancera l\'installation admin.')]
   };
   var lastScreen = null;
   function refreshScreenStatus() {
     return api('GET', '/api/screen').then(function (st) {
       lastScreen = st;
-      var t = STATUS_TEXT[st.state] || ['', st.state, ''];
+      var tt = STATUS_TEXT[st.state] || ['', st.state, ''];
       var chip = $('screenStatus');
-      chip.className = 'chip ' + t[0];
-      chip.textContent = t[1];
-      chip.title = t[2] + (st.publishedAt ? '\nDernière publication : ' + st.publishedAt : '') +
-        (st.installed ? '\nInstallation : version ' + (st.installVersion || 'non versionnée') + (st.installedAt ? ' du ' + st.installedAt : '') +
-          ' (version actuelle de l\'outil : ' + st.requiredInstall + ')' : '') + '\nL-Connect : ' + st.ga2v;
+      chip.className = 'chip ' + tt[0];
+      chip.textContent = tt[1];
+      chip.title = tt[2] + (st.publishedAt ? '\n' + t('Dernière publication : {date}', { date: st.publishedAt }) : '') +
+        (st.installed ? '\n' + t('Installation : {version}{date} (version actuelle de l\'outil : {required})', {
+          version: st.installVersion ? t('version {v}', { v: st.installVersion }) : t('non versionnée'),
+          date: st.installedAt ? t(' du {date}', { date: st.installedAt }) : '', required: st.requiredInstall }) : '') + '\nL-Connect : ' + st.ga2v;
       var needsAdmin = /install/.test(st.state);
       chip.style.cursor = needsAdmin ? 'pointer' : '';
       chip.onclick = needsAdmin ? function () { adminInstall(st.state, st); } : null;
       showInstallBar(st);
       return st;
-    }).catch(function () { $('screenStatus').textContent = '● état inconnu'; });
+    }).catch(function () { $('screenStatus').textContent = t('● état inconnu'); });
   }
   // Banner offering to update the install when install.ps1 changed since it last ran
   var installBarDismissed = false;
@@ -1494,25 +1497,25 @@
     if (st.state !== 'install-outdated' || installBarDismissed) { bar.hidden = true; return; }
     if (!bar.hidden) return;
     bar.innerHTML = '';
-    bar.append(el('span', { text: '⚠ L’installation dans L-Connect date d’une version précédente de l’outil (' +
-        (st.installVersion ? 'version ' + st.installVersion : 'non versionnée') + ', version actuelle ' + st.requiredInstall +
-        '). Tes publications marchent encore, mais mets-la à jour pour éviter les mauvaises surprises.' }),
-      el('button', { text: 'Mettre à jour l’installation', onclick: function () { adminInstall('install-outdated', st); } }),
-      el('button', { text: 'Plus tard', onclick: function () { installBarDismissed = true; bar.hidden = true; } }));
+    bar.append(el('span', { text: t('⚠ L’installation dans L-Connect date d’une version précédente de l’outil ({installed}, version actuelle {required}). Tes publications marchent encore, mais mets-la à jour pour éviter les mauvaises surprises.',
+        { installed: st.installVersion ? t('version {v}', { v: st.installVersion }) : t('non versionnée'), required: st.requiredInstall }) }),
+      el('button', { text: t('Mettre à jour l’installation'), onclick: function () { adminInstall('install-outdated', st); } }),
+      el('button', { text: t('Plus tard'), onclick: function () { installBarDismissed = true; bar.hidden = true; } }));
     bar.hidden = false;
   }
   function adminInstall(reason, st) {
-    var why = reason === 'not-installed' ? 'Rien n\'est encore installé dans L-Connect (ou une mise à jour l\'a effacé).'
-      : reason === 'install-outdated' ? 'L\'installation dans L-Connect date d\'une version précédente de l\'outil (' +
-          (st && st.installVersion ? 'version ' + st.installVersion : 'non versionnée') + ', version actuelle ' + (st ? st.requiredInstall : '?') + ').'
-      : 'La version installée sur l\'écran est ancienne ou son dossier n\'est pas modifiable.';
-    if (!confirm(why + '\n\nLancer l\'installation ? Une fenêtre va demander les droits administrateur, puis le service L-Connect redémarrera.\nC\'est la seule fois : les publications suivantes seront instantanées, sans droits admin.')) return Promise.resolve();
+    var why = reason === 'not-installed' ? t('Rien n\'est encore installé dans L-Connect (ou une mise à jour l\'a effacé).')
+      : reason === 'install-outdated' ? t('L\'installation dans L-Connect date d\'une version précédente de l\'outil ({installed}, version actuelle {required}).', {
+          installed: st && st.installVersion ? t('version {v}', { v: st.installVersion }) : t('non versionnée'), required: st ? st.requiredInstall : '?' })
+      : t('La version installée sur l\'écran est ancienne ou son dossier n\'est pas modifiable.');
+    if (!confirm(why + '\n\n' + t('Lancer l\'installation ? Une fenêtre va demander les droits administrateur, puis le service L-Connect redémarrera.') + '\n' +
+      t('C\'est la seule fois : les publications suivantes seront instantanées, sans droits admin.'))) return Promise.resolve();
     return api('POST', '/api/install').then(function () {
-      toast('Installation lancée : valide la demande de droits administrateur.', 6000);
+      toast(t('Installation lancée : valide la demande de droits administrateur.'), 6000);
       var tries = 0;
       var poll = function () {
         refreshScreenStatus().then(function (st) {
-          if (st && st.state === 'ok') { toast('Installation terminée : les thèmes sont sur l\'écran.', 5000); return; }
+          if (st && st.state === 'ok') { toast(t('Installation terminée : les thèmes sont sur l\'écran.'), 5000); return; }
           if (++tries < 60) setTimeout(poll, 3000);
         });
       };
@@ -1523,14 +1526,14 @@
     return save().then(function () { return fetch('/api/publish', { method: 'POST' }); }).then(function (r) {
       return r.json().then(function (j) {
         if (r.status === 409) return adminInstall(j.needsInstall, lastScreen);
-        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-        (j.warnings || []).forEach(function (w) { toast('⚠ ' + w, 6000); });
+        if (!r.ok) throw new Error(j.error ? t(j.error, j.args) : 'HTTP ' + r.status);
+        (j.warnings || []).forEach(function (w) { toast('⚠ ' + (typeof w === 'string' ? t(w) : t(w.msg, w.args)), 6000); });
         var cur = state.theme && state.theme.slot;
-        toast('Publié sur l\'écran (' + j.themes + ' thème' + (j.themes > 1 ? 's' : '') + ')' +
-          (cur ? ' : sélectionne « ' + cur + ' » dans L-Connect pour voir celui-ci.' : '. Ce thème n\'a pas d\'emplacement : choisis-en un (bouton Emplacements).'), 5000);
+        toast(tn(j.themes, 'Publié sur l\'écran ({n} thème)', 'Publié sur l\'écran ({n} thèmes)') +
+          (cur ? t(' : sélectionne « {slot} » dans L-Connect pour voir celui-ci.', { slot: cur }) : t('. Ce thème n\'a pas d\'emplacement : choisis-en un (bouton Emplacements).')), 5000);
         return refreshScreenStatus();
       });
-    }).catch(function (err) { toast('Publication impossible : ' + err.message, 5000); });
+    }).catch(function (err) { toast(t('Publication impossible : {msg}', { msg: err.message }), 5000); });
   }
 
   // ---------------------------------------------------------------- slots dialog
@@ -1540,8 +1543,8 @@
     go.then(function () { return refreshThemeList(); }).then(function (list) {
       slotDraft = {};
       S.SLOTS.filter(Boolean).forEach(function (sl) {
-        var t = list.find(function (x) { return x.slot === sl; });
-        slotDraft[sl] = t ? t.dir : '';
+        var tt = list.find(function (x) { return x.slot === sl; });
+        slotDraft[sl] = tt ? tt.dir : '';
       });
       renderSlotRows(list);
       $('slotsDlg').hidden = false;
@@ -1552,8 +1555,8 @@
     box.innerHTML = '';
     Object.keys(slotDraft).forEach(function (sl) {
       var sel = el('select');
-      sel.appendChild(el('option', { value: '', text: '— Style Express d\'origine —' }));
-      list.forEach(function (t) { if (!t.error) sel.appendChild(el('option', { value: t.dir, text: t.name || t.dir })); });
+      sel.appendChild(el('option', { value: '', text: t('— Style Express d\'origine —') }));
+      list.forEach(function (tt) { if (!tt.error) sel.appendChild(el('option', { value: tt.dir, text: tt.name || tt.dir })); });
       sel.value = slotDraft[sl];
       sel.addEventListener('change', function () {
         // a theme sits in one slot only: free its previous one
@@ -1577,27 +1580,27 @@
       }
       return refreshThemeList().then(function () {
         if (!selected() && !selectedRule()) renderProps();
-        toast('Emplacements enregistrés');
+        toast(t('Emplacements enregistrés'));
         return thenPublish ? publishToScreen() : refreshScreenStatus();
       });
-    }).catch(function (err) { toast('Impossible : ' + err.message, 4000); });
+    }).catch(function (err) { toast(t('Impossible : {msg}', { msg: err.message }), 4000); });
   }
 
   // ---------------------------------------------------------------- theme files: delete / export / import
   function deleteTheme() {
     if (!state.theme) return;
-    if (!confirm('Supprimer le thème « ' + (state.theme.name || state.dir) + ' » ?\n\nIl est déplacé dans le dossier .trash de la bibliothèque (récupérable à la main). Pense à republier pour le retirer de l\'écran.')) return;
+    if (!confirm(t('Supprimer le thème « {name} » ?', { name: state.theme.name || state.dir }) + '\n\n' + t('Il est déplacé dans le dossier .trash de la bibliothèque (récupérable à la main). Pense à republier pour le retirer de l\'écran.'))) return;
     var dir = state.dir;
     api('DELETE', '/api/themes/' + dir).then(function () {
       setDirty(false);
       state.dir = null;
       return refreshThemeList();
     }).then(function (list) {
-      toast('Thème supprimé (déplacé dans le dossier .trash)', 4000);
+      toast(t('Thème supprimé (déplacé dans le dossier .trash)'), 4000);
       if (list.length) return loadTheme(list[0].dir);
       state.theme = null; if (state.inst) { state.inst.destroy(); state.inst = null; }
       renderLayers(); renderRules(); renderProps();
-    }).then(refreshScreenStatus).catch(function (err) { toast('Suppression impossible : ' + err.message, 4000); });
+    }).then(refreshScreenStatus).catch(function (err) { toast(t('Suppression impossible : {msg}', { msg: err.message }), 4000); });
   }
   function exportTheme() {
     if (!state.theme) return;
@@ -1615,8 +1618,8 @@
       var file = input.files[0]; if (!file) return;
       api('POST', '/api/import?name=' + encodeURIComponent(file.name), file, true)
         .then(function (r) { return refreshThemeList(r.dir).then(function () { return loadTheme(r.dir); }).then(function () { return r; }); })
-        .then(function (r) { toast('Thème « ' + r.name + ' » importé. Choisis son emplacement (bouton Emplacements).', 5000); refreshScreenStatus(); })
-        .catch(function (err) { toast('Import impossible : ' + err.message, 5000); });
+        .then(function (r) { toast(t('Thème « {name} » importé. Choisis son emplacement (bouton Emplacements).', { name: r.name }), 5000); refreshScreenStatus(); })
+        .catch(function (err) { toast(t('Import impossible : {msg}', { msg: err.message }), 5000); });
     };
     input.click();
   }
@@ -1641,28 +1644,28 @@
 
   // ---------------------------------------------------------------- server version
   // The page is served fresh after an update, but the Python server keeps running its old code until restarted.
-  var SERVER_API = 7;
+  var SERVER_API = 8;
   function checkServer(info) {
     if ((info && info.api || 0) >= SERVER_API) return;
     var bar = $('updateBar');
     bar.innerHTML = '';
-    bar.appendChild(el('span', { text: '⚠ L’éditeur a été mis à jour mais son serveur tourne encore avec l’ancienne version : certaines fonctions ne marcheront pas. ' }));
+    bar.appendChild(el('span', { text: t('⚠ L’éditeur a été mis à jour mais son serveur tourne encore avec l’ancienne version : certaines fonctions ne marcheront pas. ') }));
     if (info && info.canRestart) {
-      bar.appendChild(el('button', { text: 'Redémarrer le serveur', onclick: restartServer }));
+      bar.appendChild(el('button', { text: t('Redémarrer le serveur'), onclick: restartServer }));
     } else {
-      bar.appendChild(el('b', { text: 'Ferme la fenêtre PowerShell de l’éditeur et relance scripts\\editor.ps1, puis recharge cette page.' }));
+      bar.appendChild(el('b', { text: t('Ferme la fenêtre PowerShell de l’éditeur et relance scripts\\editor.ps1, puis recharge cette page.') }));
     }
     bar.hidden = false;
   }
   function restartServer() {
-    if (state.dirty && !confirm('Des modifications ne sont pas enregistrées. Redémarrer quand même ? (elles restent dans cette page)')) return;
-    $('updateBar').textContent = 'Redémarrage du serveur…';
+    if (state.dirty && !confirm(t('Des modifications ne sont pas enregistrées. Redémarrer quand même ? (elles restent dans cette page)'))) return;
+    $('updateBar').textContent = t('Redémarrage du serveur…');
     api('POST', '/api/restart').catch(function () {}).then(function () {
       var tries = 0;
       (function wait() {
         setTimeout(function () {
           fetch('/api/info').then(function (r) { if (!r.ok) throw 0; location.reload(); })
-            .catch(function () { if (++tries < 40) wait(); else $('updateBar').textContent = 'Le serveur ne répond pas : relance scripts\\editor.ps1.'; });
+            .catch(function () { if (++tries < 40) wait(); else $('updateBar').textContent = t('Le serveur ne répond pas : relance scripts\\editor.ps1.'); });
         }, 500);
       })();
     });
@@ -1677,9 +1680,24 @@
     }).catch(function () {});
   }
 
+  function initLanguage() {
+    I18N.translateDom(document.body);
+    document.title = t(document.title);
+    var sel = $('langSel');
+    I18N.langs.forEach(function (l) { sel.appendChild(el('option', { value: l[0], text: l[1] })); });
+    sel.value = I18N.lang;
+    sel.onchange = function () {
+      if (state.dirty && !confirm(t('Des modifications ne sont pas enregistrées. Changer de langue quand même ? (la page va se recharger)'))) {
+        sel.value = I18N.lang; return;
+      }
+      I18N.setLang(sel.value);
+    };
+  }
+
   function init() {
+    initLanguage();
     S.PRESETS.forEach(function (p) {
-      $('palette').appendChild(el('button', { title: 'Ajouter : ' + p.label, onclick: function () { if (state.theme) addPreset(p); } },
+      $('palette').appendChild(el('button', { title: t('Ajouter : {name}', { name: p.label }), onclick: function () { if (state.theme) addPreset(p); } },
         [el('b', { text: p.icon }), p.label]));
     });
     buildSim();
@@ -1708,9 +1726,9 @@
     $('btnImport').onclick = importTheme;
     $('btnExport').onclick = exportTheme;
     $('btnDelTheme').onclick = deleteTheme;
-    $('btnOpenLib').onclick = function () { api('POST', '/api/open-folder').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
+    $('btnOpenLib').onclick = function () { api('POST', '/api/open-folder').catch(function (e) { toast(t('Erreur : {msg}', { msg: e.message }), 4000); }); };
     $('btnOpenMedia').onclick = openMedia;
-    $('mediaFolder').onclick = function () { api('POST', '/api/open-folder?media=1').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
+    $('mediaFolder').onclick = function () { api('POST', '/api/open-folder?media=1').catch(function (e) { toast(t('Erreur : {msg}', { msg: e.message }), 4000); }); };
     $('mediaClose').onclick = closeMedia;
     $('mediaAdd').onclick = addMediaFiles;
     $('mediaFilter').addEventListener('change', renderMedia);
@@ -1720,7 +1738,7 @@
     api('GET', '/api/info').then(function (info) {
       checkServer(info);
       var n = $('libPath');
-      n.textContent = info.themesDir + (info.themesWritable ? '' : ' (lecture seule : relance l’installation admin)');
+      n.textContent = info.themesDir + (info.themesWritable ? '' : t(' (lecture seule : relance l’installation admin)'));
       n.classList.toggle('warn', !info.themesWritable);
     }).catch(function () {});
     refreshScreenStatus();
@@ -1741,12 +1759,12 @@
     Promise.all([loadFonts(), loadShared(), api('GET', '/api/ga2v-media').then(function (m) { state.ga2vMedia = m; }).catch(function () {})])
       .then(function () { return refreshThemeList(); })
       .then(function (list) {
-        if (!list.length) { setDirty(false); toast('Aucun thème : clique sur « Nouveau ».', 4000); return; }
+        if (!list.length) { setDirty(false); toast(t('Aucun thème : clique sur « Nouveau ».'), 4000); return; }
         var last = localStorage.getItem('hs-last-theme');
-        var dir = list.some(function (t) { return t.dir === last; }) ? last : list[0].dir;
+        var dir = list.some(function (tt) { return tt.dir === last; }) ? last : list[0].dir;
         return loadTheme(dir);
       })
-      .catch(function (err) { $('status').className = 'err'; $('status').textContent = 'Serveur injoignable : lance python tools/devserver.py (' + err.message + ')'; });
+      .catch(function (err) { $('status').className = 'err'; $('status').textContent = t('Serveur injoignable : lance python tools/devserver.py ({msg})', { msg: err.message }); });
   }
 
   init();

@@ -32,6 +32,20 @@ Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ gén
 - **Liaisons capteur** : une propriété suit un capteur en continu (opacité, rotation, couleur, teinte du fond…).
 - **Publication instantanée** sur l'écran, sans droits admin ni redémarrage, après une première installation.
 - **Gestion** des emplacements Style Express, import / export de thèmes en `.zip`, palette de couleurs favorites.
+- **Interface multilingue** : français et anglais (sélecteur en haut à droite, langue du navigateur par défaut).
+
+## Traductions
+Le texte français du code sert de clé ; `editor/locales/<langue>.js` donne sa traduction (une traduction absente
+affiche le français). Les messages envoyés par le serveur sont marqués `T("...")` dans `tools/*.py`.
+
+```powershell
+python tools\i18n_check.py            # traductions manquantes ou inutilisées, par langue
+python tools\i18n_check.py --sync     # ajoute les clés manquantes (vides) et retire les inutilisées
+python tools\i18n_check.py --new de   # crée editor/locales/de.js à traduire
+```
+
+Ajouter une langue : `--new <code>`, traduire le fichier, puis l'ajouter à `LANGS` dans `editor/i18n.js` et une ligne
+`<script src="locales/<code>.js">` dans `editor/index.html`.
 
 ## Principe
 L-Connect affiche l'écran à partir d'une page web (`Assets/ga2v`). On y ajoute un petit moteur
@@ -144,3 +158,4 @@ Désinstaller :
 4. ✅ Gestion des thèmes (import/export .zip, corbeille) et des emplacements, publication instantanée sans droits admin avec rechargement à chaud sur l'écran
    - ✅ Bibliothèque de thèmes commune à tous les utilisateurs (`%ProgramData%`)
 5. ✅ Polices personnalisées et effets de texte, bibliothèque commune d'images, vidéos et polices
+6. ✅ Interface traduisible (i18n), français et anglais

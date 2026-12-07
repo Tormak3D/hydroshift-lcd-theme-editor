@@ -34,6 +34,12 @@ SHARED_DIR = "_shared"   # its published copy, next to the theme folders (theme 
 SHARED_RE = re.compile(r'"@shared/([^"\/]+)"')
 
 
+def T(msg, **args):
+    """A message for the editor: the French text is the translation key (tools/i18n_check.py collects it),
+    args fill its {placeholders}. Read it with msg.format(**args)."""
+    return {"msg": msg, "args": args}
+
+
 class NeedsInstall(Exception):
     """The admin install (scripts/install.ps1) must run first. args[0] = reason code."""
 
@@ -75,14 +81,14 @@ def collect(themes_dir):
         slot = theme.get("slot") or None
         if slot:
             if slot in slots:
-                warnings.append(f"Emplacement {slot} déjà pris par « {slots[slot]} » : « {tid} » ne l'aura pas")
+                warnings.append(T("Emplacement {slot} déjà pris par « {owner} » : « {theme} » ne l'aura pas", slot=slot, owner=slots[slot], theme=tid))
                 slot = None
             else:
                 slots[slot] = tid
         mp4 = sorted(set(re.findall(r'"([^"]+\.(?:mp4|m4v|mov))"', json.dumps(theme, ensure_ascii=False), re.I)))
         if mp4:
-            warnings.append(f"« {tid} » utilise une vidéo MP4 ({', '.join(m.replace(SHARED, '') for m in mp4)}) : "
-                            "l'écran ne sait pas la lire (noir). Convertis-la en WebM dans l'éditeur.")
+            warnings.append(T("« {theme} » utilise une vidéo MP4 ({files}) : l'écran ne sait pas la lire (noir). Convertis-la en WebM dans l'éditeur.",
+                              theme=tid, files=", ".join(m.replace(SHARED, "") for m in mp4)))
         out.append({"id": tid, "dir": name, "path": path, "slot": slot, "theme": theme, "shared": shared_refs(theme)})
     return out, warnings
 
@@ -306,7 +312,7 @@ def write_custom(ga2v, themes_dir=None, repo=REPO):
             os.makedirs(shared_dst, exist_ok=True)
             shutil.copy2(src, os.path.join(shared_dst, fn))
         else:
-            warnings.append(f"Fichier partagé introuvable : {fn}")
+            warnings.append(T("Fichier partagé introuvable : {file}", file=fn))
     for n in RUNTIME:
         src, dst = os.path.join(repo, "runtime", n), os.path.join(custom, n)
         if not os.path.isfile(dst) or _sha1_file(src) != _sha1_file(dst):
@@ -361,7 +367,7 @@ def main():
         print("Install required first (scripts/install.ps1): " + e.args[0], file=sys.stderr)
         sys.exit(2)
     for w in r["warnings"]:
-        print("WARNING: " + w)
+        print("WARNING: " + w["msg"].format(**w["args"]))
     print(f"Published {r['themes']} theme(s) ({r['stamp']})")
 
 

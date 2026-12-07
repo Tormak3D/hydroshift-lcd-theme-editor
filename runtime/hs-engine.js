@@ -886,8 +886,11 @@
             background: 'rgba(0,0,0,0.75)', color: '#ff6b6b', font: 'bold 15px sans-serif', textAlign: 'center',
             borderRadius: '8px', border: '1px solid #ff6b6b' }, layer);
           m.className = 'hs-media-error';
-          m.textContent = 'Vidéo illisible ici' + (/\.mp4(\?|$)/i.test(url) ? ' (MP4 / H.264)' : '') +
-            ' : convertis-la en WebM dans l’éditeur.';
+          // editor: its interface language; screen: the language of L-Connect's browser
+          var fr = window.I18N ? window.I18N.lang === 'fr' : /^fr/i.test(navigator.language || '');
+          var codec = /\.mp4(\?|$)/i.test(url) ? ' (MP4 / H.264)' : '';
+          m.textContent = fr ? 'Vidéo illisible ici' + codec + ' : convertis-la en WebM dans l’éditeur.'
+            : 'This video cannot play here' + codec + ': convert it to WebM in the editor.';
         });
         v.src = url;
         v.play && v.play().catch(function () {});
@@ -1089,7 +1092,7 @@
   };
 
   global.HSEngine = {
-    version: '0.3.1',
+    version: '0.3.2',
     SIZE: SIZE,
     TYPES: TYPES,
     formatClock: formatClock,

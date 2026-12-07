@@ -53,7 +53,7 @@ import urllib.parse
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-API_VERSION = 7  # bump when routes change: the editor page warns when the running server is older
+API_VERSION = 8  # bump when routes change: the editor page warns when the running server is older
 RESTART_CODE = 3  # exit code asking scripts/editor.ps1 to start the server again
 SERVER = None
 THEMES = None  # theme library, set by main()
@@ -64,6 +64,12 @@ FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm|ttf|ot
 MAX_UPLOAD = 300 * 1024 * 1024
 MAX_UNZIPPED = 600 * 1024 * 1024
 SLOTS = ("Atmosphere", "PlanetCity", "Radio", "Robot", "Steampunk", "Time")
+
+
+def T(msg):
+    """Marks a message for translation: the French text is the key the editor translates
+    (tools/i18n_check.py collects them). {placeholders} are filled from the "args" of the JSON reply."""
+    return msg
 
 # tools/publish.py (loaded by path: python -I does not put the script folder on sys.path)
 _spec = importlib.util.spec_from_file_location("hs_publish", os.path.join(os.path.dirname(os.path.abspath(__file__)), "publish.py"))
@@ -153,13 +159,13 @@ def rename_shared(old, new):
     """Renames a shared file and rewrites "@shared/<old>" in every theme. The extension cannot change."""
     src, dst = os.path.join(MEDIA, old), os.path.join(MEDIA, new)
     if not FILE_RE.match(old) or not os.path.isfile(src):
-        raise LookupError("fichier introuvable")
+        raise LookupError(T("fichier introuvable"))
     if not FILE_RE.match(new) or os.path.splitext(new)[1].lower() != os.path.splitext(old)[1].lower():
-        raise ValueError("nom invalide (lettres, chiffres, espaces, - _ . ( ) ; même extension)")
+        raise ValueError(T("nom invalide (lettres, chiffres, espaces, - _ . ( ) ; même extension)"))
     if new == old:
         return {"name": new, "themes": []}
     if os.path.exists(dst) and os.path.normcase(src) != os.path.normcase(dst):
-        raise FileExistsError("un fichier porte déjà ce nom")
+        raise FileExistsError(T("un fichier porte déjà ce nom"))
     os.replace(src, dst)
     mapping = {publish.SHARED + old: publish.SHARED + new}
     changed = []
@@ -220,14 +226,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def read_body(self):
         n = int(self.headers.get("Content-Length") or 0)
         if n > MAX_UPLOAD:
-            raise ValueError("file too large")
+            raise ValueError(T("fichier trop gros"))
         return self.rfile.read(n)
 
     def local_only(self):
         # Refuse requests coming from other web pages (CSRF from a browser tab)
         origin = self.headers.get("Origin")
         if origin and not re.match(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
-            self.send_json({"error": "forbidden origin"}, 403)
+            self.send_json({"error": T("origine refusée")}, 403)
             return False
         return True
 
@@ -244,12 +250,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             if len(parts) == 4 and parts[1:3] == ["api", "media"]:
                 if not FILE_RE.match(parts[3]):
-                    return self.send_json({"error": "invalid file name"}, 400)
+                    return self.send_json({"error": T("nom de fichier invalide")}, 400)
                 return self.send_json(dict(save_shared(parts[3], self.read_body()), ok=True))
             if len(parts) == 5 and parts[1:3] == ["api", "themes"] and parts[4] == "theme.json":
                 d = self.theme_dir(parts[3])
                 if not d or not os.path.isdir(d):
-                    return self.send_json({"error": "unknown theme"}, 404)
+                    return self.send_json({"error": T("thème inconnu")}, 404)
                 theme = json.loads(self.read_body().decode("utf-8"))
                 write_theme(d, theme)
                 return self.send_json({"ok": True})
@@ -257,13 +263,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 d = self.theme_dir(parts[3])
                 name = parts[5]
                 if not d or not os.path.isdir(d) or not FILE_RE.match(name):
-                    return self.send_json({"error": "invalid theme or file name"}, 400)
+                    return self.send_json({"error": T("nom de thème ou de fichier invalide")}, 400)
                 with open(os.path.join(d, name), "wb") as fh:
                     fh.write(self.read_body())
                 return self.send_json({"ok": True, "src": name})
         except ValueError as e:
             return self.send_json({"error": str(e)}, 400)
-        self.send_json({"error": "not found"}, 404)
+        self.send_json({"error": T("introuvable")}, 404)
 
     def do_POST(self):
         if not self.local_only():
@@ -274,9 +280,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 req = json.loads(self.read_body().decode("utf-8") or "{}")
                 d = self.theme_dir(req.get("dir"))
                 if not d:
-                    return self.send_json({"error": "invalid folder name (a-z, 0-9, - and _)"}, 400)
+                    return self.send_json({"error": T("nom de dossier invalide (a-z, 0-9, - et _)")}, 400)
                 if os.path.exists(d):
-                    return self.send_json({"error": "a theme with this folder already exists"}, 409)
+                    return self.send_json({"error": T("un thème utilise déjà ce dossier")}, 409)
                 src = self.theme_dir(req.get("from")) if req.get("from") else None
                 if src and os.path.isdir(src):
                     shutil.copytree(src, d)
@@ -303,14 +309,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 try:
                     r = publish.publish(self.ga2v, THEMES, REPO)
                 except publish.NeedsInstall as e:
-                    return self.send_json({"error": "install required", "needsInstall": e.args[0]}, 409)
+                    return self.send_json({"error": T("installation requise"), "needsInstall": e.args[0]}, 409)
                 return self.send_json(dict(r, ok=True))
             if path == "/api/slots":
                 assign = json.loads(self.read_body().decode("utf-8") or "{}").get("assign", {})
                 owner = {}
                 for slot, d in assign.items():
                     if slot not in SLOTS:
-                        return self.send_json({"error": "unknown slot " + slot}, 400)
+                        return self.send_json({"error": T("emplacement inconnu : {slot}"), "args": {"slot": slot}}, 400)
                     if d:
                         owner[d] = slot
                 changed = []
@@ -341,12 +347,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if m:
                 d = self.theme_dir(urllib.parse.unquote(m.group(1)))
                 if not d or not os.path.isfile(os.path.join(d, "theme.json")):
-                    return self.send_json({"error": "unknown theme"}, 404)
+                    return self.send_json({"error": T("thème inconnu")}, 404)
                 req = json.loads(self.read_body().decode("utf-8") or "{}")
                 return self.send_json(dict(share_theme_files(d, req.get("files") or [], req.get("theme")), ok=True))
             if path == "/api/restart":
                 if os.environ.get("HS_EDITOR_LOOP") != "1":
-                    return self.send_json({"error": "restart needs scripts/editor.ps1"}, 409)
+                    return self.send_json({"error": T("le redémarrage demande scripts/editor.ps1")}, 409)
                 self.send_json({"ok": True})
                 threading.Thread(target=SERVER.shutdown, daemon=True).start()   # serve_forever() returns in main()
                 return
@@ -363,7 +369,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json({"error": str(e)}, 400)
         except OSError as e:
             return self.send_json({"error": str(e)}, 500)
-        self.send_json({"error": "not found"}, 404)
+        self.send_json({"error": T("introuvable")}, 404)
 
     def import_zip(self, data, zipname):
         """theme.json at the root of the zip or inside one top folder; only theme.json + media files."""
@@ -371,15 +377,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         names = [i for i in zf.infolist() if not i.is_dir()]
         tj = [i for i in names if i.filename.replace("\\", "/").split("/")[-1] == "theme.json"]
         if not tj:
-            raise ValueError("pas de theme.json dans le zip")
+            raise ValueError(T("pas de theme.json dans le zip"))
         root = tj[0].filename.replace("\\", "/")[:-len("theme.json")]
         if root.count("/") > 1:
-            raise ValueError("theme.json trop profond dans le zip")
+            raise ValueError(T("theme.json trop profond dans le zip"))
         if sum(i.file_size for i in names) > MAX_UNZIPPED:
-            raise ValueError("zip trop gros une fois décompressé")
+            raise ValueError(T("zip trop gros une fois décompressé"))
         theme = json.loads(zf.read(tj[0]).decode("utf-8"))
         if not isinstance(theme, dict) or not isinstance(theme.get("elements", []), list):
-            raise ValueError("theme.json invalide")
+            raise ValueError(T("theme.json invalide"))
         name = unique_dir(theme.get("id") or os.path.splitext(zipname)[0])
         d = os.path.join(THEMES, name)
         os.makedirs(d)
@@ -406,10 +412,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             name = urllib.parse.unquote(mm.group(1))
             f = os.path.join(MEDIA, name)
             if not FILE_RE.match(name) or not os.path.isfile(f):
-                return self.send_json({"error": "fichier introuvable"}, 404)
+                return self.send_json({"error": T("fichier introuvable")}, 404)
             users = media_users(name)
             if users and "force=1" not in (url.query or ""):
-                return self.send_json({"error": "utilisé par des thèmes", "users": users}, 409)
+                return self.send_json({"error": T("utilisé par des thèmes"), "users": users}, 409)
             trash = os.path.join(MEDIA, ".trash")
             os.makedirs(trash, exist_ok=True)
             base, ext = os.path.splitext(name)
@@ -419,7 +425,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         m = re.match(r"^/api/themes/([^/]+)$", url.path)
         d = m and self.theme_dir(urllib.parse.unquote(m.group(1)))
         if not d or not os.path.isdir(d):
-            return self.send_json({"error": "unknown theme"}, 404)
+            return self.send_json({"error": T("thème inconnu")}, 404)
         trash = os.path.join(THEMES, ".trash")
         os.makedirs(trash, exist_ok=True)
         dst = os.path.join(trash, os.path.basename(d) + "-" + time.strftime("%Y%m%d-%H%M%S"))
@@ -437,7 +443,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if m:
             d = self.theme_dir(urllib.parse.unquote(m.group(1)))
             if not d or not os.path.isfile(os.path.join(d, "theme.json")):
-                return self.send_json({"error": "unknown theme"}, 404)
+                return self.send_json({"error": T("thème inconnu")}, 404)
             buf = io.BytesIO()
             top = os.path.basename(d) + "/"
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -480,7 +486,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             d = self.theme_dir(urllib.parse.unquote(m.group(1)))
             f = d and os.path.join(d, "theme.json")
             if not f or not os.path.isfile(f):
-                return self.send_json({"error": "unknown theme"}, 404)
+                return self.send_json({"error": T("thème inconnu")}, 404)
             with open(f, encoding="utf-8") as fh:
                 theme = json.load(fh)
             files = sorted(n for n in os.listdir(d) if FILE_RE.match(n))
