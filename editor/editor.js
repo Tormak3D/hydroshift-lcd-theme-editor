@@ -610,20 +610,35 @@
       case 'select':
       case 'sensor':
       case 'font': {
-        var opts = f.kind === 'sensor' ? S.SENSORS : f.kind === 'font'
-          ? [['', t('Par défaut (sans-serif)')]].concat(themeFonts().map(function (x) { return [x, t('{font} (police du thème)', { font: x })]; }),
-              state.fonts.filter(function (x) { return themeFonts().indexOf(x) < 0; }).map(function (x) { return [x, x]; }))
-          : f.options;
+        // groups: [label or null, [[value, text], ...]]
+        var groups = f.kind === 'sensor' ? [[null, S.SENSORS]] : f.kind === 'font' ? [
+          [null, [['', t('Par défaut (sans-serif)')]]],
+          [t('Polices du thème'), themeFonts().map(function (x) { return [x, x]; })],
+          [t('Bibliothèque commune (ajoutée au thème si choisie)'), libraryFontsOutsideTheme().map(function (m) {
+            return [LIB_FONT + SHARED + m.name, m.name.replace(FONT_RE, '')]; })],
+          [t('Polices L-Connect'), state.fonts.filter(function (x) { return themeFonts().indexOf(x) < 0; }).map(function (x) { return [x, x]; })]
+        ] : [[null, f.options]];
         var sel = el('select');
         var found = false;
-        opts.forEach(function (o) {
-          var op = el('option', { value: o[0], text: o[1] });
-          if (String(o[0]) === String(val === undefined ? '' : val)) { op.selected = true; found = true; }
-          sel.appendChild(op);
+        groups.forEach(function (g) {
+          if (!g[1].length) return;
+          var parent = g[0] ? sel.appendChild(el('optgroup', { label: g[0] })) : sel;
+          g[1].forEach(function (o) {
+            var op = el('option', { value: o[0], text: o[1] });
+            if (String(o[0]) === String(val === undefined ? '' : val)) { op.selected = true; found = true; }
+            parent.appendChild(op);
+          });
         });
         if (!found && val !== undefined && val !== '') { var op2 = el('option', { value: val, text: String(val) }); op2.selected = true; sel.appendChild(op2); }
         sel.addEventListener('change', function () {
           var v = sel.value;
+          if (f.kind === 'font' && v.indexOf(LIB_FONT) === 0) {
+            // a library font: add it to the theme fonts, then use its family name
+            var family = addThemeFont(v.slice(LIB_FONT.length));
+            set(family, true); done(); renderProps();
+            toast(t('« {font} » ajoutée aux polices du thème', { font: family }), 3000);
+            return;
+          }
           if (f.numeric) v = +v;
           if (f.kind === 'sensor' && S.SENSOR_RANGE[v] && 'min' in (e || {})) { e.min = S.SENSOR_RANGE[v][0]; e.max = S.SENSOR_RANGE[v][1]; }
           if (f.target === 'bg' && f.key === 'type' && v === 'color') delete obj.src;
@@ -1036,6 +1051,21 @@
     while (used.indexOf(name) >= 0) name = base + ' ' + n++;
     return name;
   }
+  // adds a font file to theme.fonts (once) and returns its family name
+  function addThemeFont(src) {
+    var fonts = state.theme.fonts || (state.theme.fonts = []);
+    var cur = fonts.find(function (x) { return x.src === src; });
+    if (cur) return cur.family;
+    var family = fontFamilyFrom(src.replace(SHARED, ''));
+    fonts.push({ family: family, src: src });
+    return family;
+  }
+  // shared-library fonts not yet in the theme
+  function libraryFontsOutsideTheme() {
+    var fonts = (state.theme && state.theme.fonts) || [];
+    return state.shared.filter(function (m) { return FONT_RE.test(m.name) && !fonts.some(function (x) { return x.src === SHARED + m.name; }); });
+  }
+  var LIB_FONT = '\u0001lib:';  // value prefix of a library font in a "Police" list (added to the theme when picked)
   // rename the family everywhere it is used (elements and rule actions)
   function renameFontUses(from, to) {
     state.theme.elements.forEach(function (e) { if (e.font === from) { if (to) e.font = to; else delete e.font; } });
@@ -1069,9 +1099,9 @@
     });
     var addFont = function (src) {
       if (fonts.some(function (x) { return x.src === src; })) { rebuild(); toast(t('Cette police est déjà dans le thème')); return; }
-      fonts.push({ family: fontFamilyFrom(src.replace(SHARED, '')), src: src }); save();
+      addThemeFont(src); fonts = state.theme.fonts; save();
     };
-    var libFonts = state.shared.filter(function (m) { return FONT_RE.test(m.name) && !fonts.some(function (x) { return x.src === SHARED + m.name; }); });
+    var libFonts = libraryFontsOutsideTheme();
     if (libFonts.length) {
       var pickLib = el('select');
       pickLib.appendChild(el('option', { value: '', text: t('+ Ajouter une police de la bibliothèque…') }));
