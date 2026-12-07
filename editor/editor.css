@@ -165,3 +165,5 @@ button.danger, .menu-list button.danger { color: #ff6b6b; }
 .swatch.add:disabled { opacity: .35; outline: none; }
 header button, header select { white-space: nowrap; }
 .font-sample { font-size: 20px; padding: 4px 2px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-row { display: flex; align-items: center; gap: 6px; }
+.file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }

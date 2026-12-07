@@ -15,6 +15,8 @@ Serves:
   POST /api/open-folder[?media=1] -> opens the library (or shared media) folder in the Explorer
   GET  /api/media                -> shared media [{"name", "size", "users": [theme dirs]}]
   PUT  /api/media/<name>         -> uploads a shared file (raw body); same content = same file, else a new name
+  POST /api/themes/<dir>/share   -> {"files": [...], "theme"?: current theme} moves theme files to the shared media,
+                                    rewrites their references to "@shared/<name>", saves theme.json
   GET  /api/themes               -> list of <library>/<dir>/theme.json
   POST /api/themes               -> create a theme {"dir", "name", "from"?}
   GET  /api/themes/<dir>         -> {"theme": ..., "files": [...]}
@@ -112,6 +114,40 @@ def save_shared(name, data):
         fh.write(data)
     os.replace(tmp, os.path.join(MEDIA, candidate))
     return {"name": candidate, "src": publish.SHARED + candidate, "reused": False}
+
+
+def replace_refs(obj, mapping):
+    """Copy of obj where every string value equal to a key of mapping is replaced."""
+    if isinstance(obj, dict):
+        return {k: replace_refs(v, mapping) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [replace_refs(v, mapping) for v in obj]
+    if isinstance(obj, str) and obj in mapping:
+        return mapping[obj]
+    return obj
+
+
+def share_theme_files(d, names, theme=None):
+    """Moves files of theme folder d to the shared media folder. The theme (the editor's current one, or
+    theme.json) is rewritten to use "@shared/<name>" and saved; the originals go to the library's .trash."""
+    theme = theme if isinstance(theme, dict) else read_theme(d)
+    mapping, moved = {}, []
+    for name in names:
+        src = os.path.join(d, name)
+        if not FILE_RE.match(name) or not os.path.isfile(src):
+            continue
+        with open(src, "rb") as fh:
+            r = save_shared(name, fh.read())
+        mapping[name] = r["src"]
+        moved.append({"from": name, "to": r["name"], "reused": r["reused"]})
+    theme = replace_refs(theme, mapping)
+    write_theme(d, theme)
+    if mapping:
+        trash = os.path.join(THEMES, ".trash", os.path.basename(d) + "-fichiers-" + time.strftime("%Y%m%d-%H%M%S"))
+        os.makedirs(trash, exist_ok=True)
+        for name in mapping:
+            shutil.move(os.path.join(d, name), os.path.join(trash, name))
+    return {"theme": theme, "moved": moved, "files": sorted(n for n in os.listdir(d) if FILE_RE.match(n))}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -249,6 +285,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         write_theme(d, t)
                         changed.append(name)
                 return self.send_json({"ok": True, "changed": changed})
+            m = re.match(r"^/api/themes/([^/]+)/share$", path)
+            if m:
+                d = self.theme_dir(urllib.parse.unquote(m.group(1)))
+                if not d or not os.path.isfile(os.path.join(d, "theme.json")):
+                    return self.send_json({"error": "unknown theme"}, 404)
+                req = json.loads(self.read_body().decode("utf-8") or "{}")
+                return self.send_json(dict(share_theme_files(d, req.get("files") or [], req.get("theme")), ok=True))
             if path == "/api/open-folder":
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 if q.get("media"):

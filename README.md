@@ -56,6 +56,9 @@ Les **images, vidéos et polices importées** vont dans la **bibliothèque commu
 (groupe « Bibliothèque commune » des listes de fichiers, « Ajouter une police de la bibliothèque »). Un fichier identique
 déjà présent est réutilisé ; un fichier différent du même nom reçoit un autre nom, jamais d'écrasement. Seuls les fichiers
 utilisés sont publiés sur l'écran, et l'export `.zip` d'un thème les embarque.
+Les fichiers rangés dans le dossier d'un thème (thèmes plus anciens, `.zip` importés) apparaissent dans le groupe
+**Fichiers de ce thème** des réglages du thème : **→ Commun** (ou **Tout déplacer…**) les met dans la bibliothèque commune
+et met le thème à jour ; les originaux vont dans `.trash`.
 
 - L'installation admin donne au groupe *Utilisateurs* le droit de modifier la bibliothèque et
   `Assets\ga2v\custom\` : n'importe quel compte peut éditer et publier. Contrepartie : tout compte local

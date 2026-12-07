@@ -692,6 +692,7 @@
           clash.join(' », « ') + ' ». À l’installation, seul le premier dossier par ordre alphabétique le garde : choisis un autre emplacement pour l’un des deux.' }));
       }
       box.appendChild(fontsGroup());
+      if (state.files.length) box.appendChild(themeFilesGroup());
       box.appendChild(bindingsGroup(targetObj({ target: 'bg' }), bindableProps('@background'),
         'Liaisons du fond', 'Ex. : la teinte de la vidéo suit la température du CPU.'));
       box.appendChild(el('div', { class: 'hint', text: 'Clique sur un élément de l\'écran pour le modifier. Glisser = déplacer, poignées = redimensionner (Maj = garder les proportions), flèches = 1 px (Maj = 10 px).' }));
@@ -1078,6 +1079,42 @@
     } }));
     if (!fonts.length) fields.appendChild(el('div', { class: 'hint', text: 'Ajoute tes propres polices (.ttf, .otf, .woff…) : elles vont dans la bibliothèque commune, réutilisables par tous tes thèmes, et apparaissent dans les champs « Police » des éléments.' }));
     return el('div', { class: 'group' }, [el('h3', { text: 'Polices du thème' }), fields]);
+  }
+
+  // ---------------------------------------------------------------- files of the theme folder -> shared library
+  function fileUses(name) {
+    var n = 0, needle = JSON.stringify(name);
+    var text = JSON.stringify(state.theme);
+    for (var i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) n++;
+    return n;
+  }
+  function shareFiles(names) {
+    if (!names.length) return;
+    var msg = names.length === 1 ? '« ' + names[0] + ' »' : names.length + ' fichiers';
+    if (!confirm('Déplacer ' + msg + ' dans la bibliothèque commune ?\n\nTous tes thèmes pourront les utiliser. Ce thème est mis à jour et enregistré, ' +
+      'les originaux vont dans le dossier .trash de la bibliothèque. L’historique Annuler de ce thème est remis à zéro.')) return;
+    $('status').textContent = 'Déplacement vers la bibliothèque commune…';
+    api('POST', '/api/themes/' + state.dir + '/share', { files: names, theme: state.theme }).then(function (res) {
+      state.theme = res.theme; state.files = res.files;
+      state.undo = []; state.redo = []; lastSnap = snapshot();
+      return loadShared().then(function () {
+        rebuild(); setDirty(false); refreshScreenStatus();
+        var renamed = res.moved.filter(function (m) { return m.to !== m.from; }).map(function (m) { return m.from + ' → ' + m.to; });
+        toast(res.moved.length + ' fichier(s) dans la bibliothèque commune' + (renamed.length ? ' (renommés : ' + renamed.join(', ') + ')' : ''), 4500);
+      });
+    }).catch(function (e) { toast('Déplacement impossible : ' + e.message, 4000); setDirty(state.dirty); });
+  }
+  function themeFilesGroup() {
+    var fields = el('div', { class: 'fields' });
+    state.files.forEach(function (n) {
+      var uses = fileUses(n);
+      fields.appendChild(el('div', { class: 'row file-row' }, [
+        el('span', { class: 'file-name', text: n, title: n + (uses ? ' · utilisé ' + uses + ' fois' : ' · pas utilisé') }),
+        el('button', { text: '→ Commun', title: 'Déplacer dans la bibliothèque commune (utilisable par tous les thèmes)', onclick: function () { shareFiles([n]); } })]));
+    });
+    if (state.files.length > 1) fields.appendChild(el('button', { text: 'Tout déplacer dans la bibliothèque commune', onclick: function () { shareFiles(state.files.slice()); } }));
+    fields.appendChild(el('div', { class: 'hint', text: 'Fichiers rangés dans le dossier de ce thème seulement. Déplace-les dans la bibliothèque commune pour les réutiliser dans tes autres thèmes.' }));
+    return el('div', { class: 'group' }, [el('h3', { text: 'Fichiers de ce thème' }), fields]);
   }
 
   // ---------------------------------------------------------------- files
