@@ -6,6 +6,28 @@ Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ gén
 > Projet non officiel, sans lien avec Lian Li. Il modifie des fichiers de L-Connect 3 :
 > `scripts/uninstall.ps1` remet tout dans l'état d'origine.
 
+## Aperçu
+
+**L'éditeur visuel** : éléments placés à la souris, propriétés à droite, capteurs simulés en bas, règles dynamiques à gauche.
+
+![Éditeur de thèmes](docs/images/editor.webp)
+
+**Le résultat dans L-Connect 3** : le thème remplace un Style Express (ici *Robot*) et s'affiche sur l'écran avec les vraies valeurs des capteurs.
+
+![Thème personnalisé dans L-Connect 3](docs/images/l-connect.png)
+
+## Fonctionnalités
+- **Éléments** : texte, heure, date, valeur, jauges circulaires (continues ou segmentées), barres, compteurs à aiguille
+  (sens normal ou miroir), compte-tours, barre LED « shift light », afficheur 7 segments, jauge linéaire, thermomètre,
+  compteur à rouleaux, témoins lumineux, graphique d'historique, cadres, images.
+- **Fonds** : couleur, image, GIF ou vidéo, avec filtres (teinte, saturation, luminosité, flou).
+- **Zones de couleur** par seuil et **mémoire du maximum** sur les jauges.
+- **Règles dynamiques** : au-delà d'un seuil (avec hystérésis), n'importe quelle propriété change : couleurs, texte,
+  clignotement, vidéo de fond…
+- **Liaisons capteur** : une propriété suit un capteur en continu (opacité, rotation, couleur, teinte du fond…).
+- **Publication instantanée** sur l'écran, sans droits admin ni redémarrage, après une première installation.
+- **Gestion** des emplacements Style Express, import / export de thèmes en `.zip`, palette de couleurs favorites.
+
 ## Principe
 L-Connect affiche l'écran à partir d'une page web (`Assets/ga2v`). On y ajoute un petit moteur
 (`runtime/`) qui dessine nos thèmes (`themes/<id>/theme.json`) quand l'emplacement Style Express
