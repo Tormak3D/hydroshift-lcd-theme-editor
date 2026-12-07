@@ -105,15 +105,88 @@
     document.head.appendChild(st);
   }
 
+  // ---------- fonts ----------
+  // theme.fonts: [{ family, src }] - font files of the theme folder (.ttf, .otf, .woff, .woff2).
+  // Family names are global to the page: two themes should not give the same name to different files.
+  var FONTS = {};
+  function registerFonts(theme, ctx) {
+    var list = (theme && theme.fonts) || [];
+    if (!list.length || typeof FontFace === 'undefined' || !document.fonts) return;
+    list.forEach(function (f) {
+      if (!f || !f.family || !f.src) return;
+      var url = ctx.resolve(f.src), cur = FONTS[f.family];
+      if (cur && cur.url === url) return;
+      if (cur) { try { document.fonts.delete(cur.face); } catch (e) { /* already gone */ } }
+      var face = new FontFace(f.family, 'url("' + String(url).replace(/"/g, '%22') + '")');
+      FONTS[f.family] = { url: url, face: face };
+      document.fonts.add(face);
+      face.load().catch(function (e) { console.warn('[HSEngine] font not loaded:', f.family, url, e && e.message); });
+    });
+  }
+  function fontStack(font, fallback) {
+    fallback = fallback || 'sans-serif';
+    return font ? '"' + String(font).replace(/["\\]/g, '') + '", ' + fallback : fallback;
+  }
+
+  // ---------- text effects ----------
+  var fxStyle = false;
+  function ensureFxStyle() {
+    if (fxStyle) return;
+    fxStyle = true;
+    var st = document.createElement('style');
+    st.textContent =
+      '@keyframes hs-pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.7)}}' +
+      '@keyframes hs-flicker{0%,18%,22%,25%,53%,57%,100%{filter:brightness(1)}20%,24%,55%{filter:brightness(.25)}}' +
+      '@keyframes hs-glitch{0%,80%,100%{translate:0 0;clip-path:none;text-shadow:var(--hs-ts)}' +
+      '82%{translate:-3px 1px;clip-path:inset(12% 0 48% 0);text-shadow:var(--hs-ts),3px 0 var(--hs-g1),-3px 0 var(--hs-g2)}' +
+      '85%{translate:3px -1px;clip-path:inset(55% 0 8% 0);text-shadow:var(--hs-ts),-3px 0 var(--hs-g1),3px 0 var(--hs-g2)}' +
+      '88%{translate:-1px 0;clip-path:none;text-shadow:var(--hs-ts),2px 0 var(--hs-g1),-2px 0 var(--hs-g2)}' +
+      '91%{translate:2px 1px;clip-path:inset(30% 0 30% 0);text-shadow:var(--hs-ts),-2px 0 var(--hs-g1),2px 0 var(--hs-g2)}' +
+      '94%{translate:0 0;clip-path:none;text-shadow:var(--hs-ts)}}' +
+      '@keyframes hs-wave{0%,100%{translate:0 0}25%{translate:0 -3px}75%{translate:0 3px}}';
+    document.head.appendChild(st);
+  }
+  var TEXT_FX = { pulse: ['hs-pulse', 1.6, 'ease-in-out'], flicker: ['hs-flicker', 3, 'linear'],
+    glitch: ['hs-glitch', 2.5, 'steps(1, end)'], wave: ['hs-wave', 2, 'ease-in-out'] };
+  // CSS animation of the text effect ('' when none), added to the element's animations by refresh()
+  function textFxAnimation(p) {
+    var fx = TEXT_FX[p.textFx];
+    if (!fx) return '';
+    ensureFxStyle();
+    return fx[0] + ' ' + Math.max(0.1, +pick(p.textFxSpeed, fx[1])) + 's ' + fx[2] + ' infinite';
+  }
+
   // Text style shared by text-like elements
   function applyText(node, p) {
-    node.style.fontFamily = (p.font ? p.font + ', ' : '') + 'sans-serif';
-    node.style.fontSize = pick(p.size, 24) + 'px';
-    node.style.color = pick(p.color, '#ffffff');
-    node.style.fontWeight = pick(p.weight, 'normal');
-    node.style.letterSpacing = pick(p.letterSpacing, 0) + 'px';
-    node.style.textAlign = pick(p.align, 'center');
-    node.style.textShadow = p.glow ? '0 0 ' + pick(p.glowSize, 8) + 'px ' + p.glow : 'none';
+    var st = node.style;
+    st.fontFamily = fontStack(p.font);
+    st.fontSize = pick(p.size, 24) + 'px';
+    st.fontWeight = pick(p.weight, 'normal');
+    st.fontStyle = p.italic ? 'italic' : 'normal';
+    st.textTransform = p.uppercase ? 'uppercase' : 'none';
+    st.letterSpacing = pick(p.letterSpacing, 0) + 'px';
+    st.textAlign = pick(p.align, 'center');
+    var shadows = [];
+    if (p.shadow) shadows.push(pick(p.shadowX, 2) + 'px ' + pick(p.shadowY, 2) + 'px ' + pick(p.shadowBlur, 4) + 'px ' + p.shadow);
+    if (p.glow) shadows.push('0 0 ' + pick(p.glowSize, 8) + 'px ' + p.glow);
+    st.webkitTextStroke = p.outline ? pick(p.outlineWidth, 1) + 'px ' + p.outline : '';
+    st.paintOrder = p.outline ? 'stroke fill' : '';
+    if (p.gradient) {
+      // gradient fill: the text is transparent and shows the background; shadows become drop-shadow filters
+      st.backgroundImage = 'linear-gradient(' + pick(p.gradientAngle, 180) + 'deg, ' + pick(p.color, '#ffffff') + ', ' + p.gradient + ')';
+      st.webkitBackgroundClip = 'text'; st.backgroundClip = 'text';
+      st.color = 'transparent';
+      st.textShadow = 'none';
+      st.filter = shadows.map(function (x) { return 'drop-shadow(' + x + ')'; }).join(' ');
+    } else {
+      st.backgroundImage = ''; st.webkitBackgroundClip = ''; st.backgroundClip = '';
+      st.color = pick(p.color, '#ffffff');
+      st.textShadow = shadows.length ? shadows.join(', ') : 'none';
+      st.filter = '';
+    }
+    st.setProperty('--hs-ts', shadows.length && !p.gradient ? shadows.join(', ') : '0 0 0 transparent');
+    st.setProperty('--hs-g1', pick(p.glitchColor1, '#ff00c1'));
+    st.setProperty('--hs-g2', pick(p.glitchColor2, '#00fff9'));
   }
 
   function formatClock(fmtStr, d) {
@@ -149,7 +222,8 @@
       applyText(n, p);
       n.style.justifyContent = { left: 'flex-start', right: 'flex-end' }[p.align] || 'center';
       n.textContent = pick(p.text, '');
-    }
+    },
+    textFx: true
   };
 
   TYPES.clock = {
@@ -157,7 +231,8 @@
     update: function (n, p) {
       TYPES.text.update(n, Object.assign({}, p, { text: formatClock(p.format, new Date()) }));
     },
-    ticks: true
+    ticks: true,
+    textFx: true
   };
 
   TYPES.value = {
@@ -181,7 +256,8 @@
       n._label.style.fontSize = pick(p.labelSize, Math.round(pick(p.size, 24) * 0.35)) + 'px';
       n._label.style.color = pick(p.labelColor, pick(p.color, '#fff'));
       n._label.style.marginBottom = '2px';
-    }
+    },
+    textFx: true
   };
 
   TYPES.ring = {
@@ -333,7 +409,7 @@
       var min = pick(p.min, 0), max = pick(p.max, 100);
       var g = dialAngles(p, 240);
       var r = Math.max(4, Math.min(w, hgt) / 2 - 4);
-      var font = (p.font ? p.font + ', ' : '') + 'sans-serif';
+      var font = fontStack(p.font);
       n._svg.setAttribute('viewBox', '0 0 ' + w + ' ' + hgt);
 
       // static part
@@ -505,7 +581,7 @@
       });
       if (unit) {
         var ut = s('text', { x: digits * step - 4, y: H, 'font-size': H * 0.45, fill: pick(p.unitColor, color),
-          'font-family': (p.font ? p.font + ', ' : '') + 'sans-serif' }, svg);
+          'font-family': fontStack(p.font) }, svg);
         ut.textContent = unit;
       }
     }
@@ -578,7 +654,7 @@
       };
       var pz = p.pointerStyle === 'fill' ? (vertical ? cross * 0.12 : cross * 0.15) : cross * 0.28, bw = pick(p.bandWidth, Math.max(4, cross * 0.16)), b0 = pz, b1 = pz + bw;
       var tl = pick(p.tickLength, Math.max(5, cross * 0.14)), tickColor = pick(p.tickColor, '#ffffff');
-      var font = (p.font ? p.font + ', ' : '') + 'sans-serif';
+      var font = fontStack(p.font);
       var zones = (p.zones || []).slice().sort(function (a, b) { return a.from - b.from; });
       n._svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
       var key = JSON.stringify([W, H, min, max, vertical, rev, p.zones, p.bandWidth, p.trackColor, p.majorTicks, p.minorTicks, p.tickLength,
@@ -672,7 +748,7 @@
       var gap = pick(p.gap, 3), H = p.h;
       var unitW = unit ? Math.round(H * 0.5 * Math.max(1, unit.length) * 0.6 + 6) : 0;
       var cellW = Math.max(6, (p.w - unitW - gap * (count - 1)) / count);
-      var font = (p.font ? p.font + ', ' : '') + 'monospace, sans-serif';
+      var font = fontStack(p.font, 'monospace, sans-serif');
       var key = [count, decimals, H, cellW, gap, unitW, p.digitBg, p.decimalBg, p.color, p.decimalColor, p.borderColor, p.radius, font, p.unitColor].join('|');
       n.style.gap = gap + 'px';
       if (key !== n._key) {
@@ -757,7 +833,7 @@
       n._label.style.fontSize = lsz + 'px';
       n._label.style.marginTop = '4px';
       n._label.style.color = col;
-      n._label.style.fontFamily = (p.font ? p.font + ', ' : '') + 'sans-serif';
+      n._label.style.fontFamily = fontStack(p.font);
       if (on && p.blink) { ensureBlinkStyle(); n.style.animation = 'hs-blink ' + pick(p.blinkSpeed, 0.8) + 's linear infinite'; }
       else n.style.animation = 'none';
     }
@@ -892,6 +968,7 @@
     this.bgLayer = h('div', { position: 'absolute', inset: '0' }, this.root);
     this.elLayer = h('div', { position: 'absolute', inset: '0' }, this.root);
     this.background = new Background(this.bgLayer, this.ctx);
+    registerFonts(theme, this.ctx);
     this.nodes = [];
     this.ruleState = {};      // rule id -> active (from sensors)
     this.forced = {};         // rule id -> true: forced on (editor preview)
@@ -961,8 +1038,11 @@
       st.transition = it.el.bindings && it.el.bindings.length ? 'opacity .8s ease, transform .9s ease' : '';
       st.display = p.hidden ? 'none' : it.display;
       if (it.el.type !== 'indicator') {   // the indicator has its own "blink when lit"
-        if (p.blink) { ensureBlinkStyle(); st.animation = 'hs-blink ' + pick(p.blinkSpeed, 0.8) + 's linear infinite'; }
-        else st.animation = '';
+        var anims = [];
+        if (p.blink) { ensureBlinkStyle(); anims.push('hs-blink ' + pick(p.blinkSpeed, 0.8) + 's linear infinite'); }
+        if (it.type.textFx) { var fx = textFxAnimation(p); if (fx) anims.push(fx); }
+        var anim = anims.join(', ');
+        if (st.animation !== anim) st.animation = anim;   // unchanged: keep the running animation
       }
       it.type.update(it.node, p, this.sensors, this.ctx);
     }
@@ -981,7 +1061,7 @@
     }
   };
 
-  Instance.prototype.setTheme = function (theme) { this.theme = theme; this.render(); };
+  Instance.prototype.setTheme = function (theme) { this.theme = theme; registerFonts(theme, this.ctx); this.render(); };
   // Editor helpers: which rules are active from the sensors, and force some on for preview
   Instance.prototype.ruleStates = function () { return Object.assign({}, this.ruleState); };
   Instance.prototype.setForcedRules = function (ids) { this.forced = Object.assign({}, ids || {}); this.refresh(); };
@@ -997,7 +1077,7 @@
   };
 
   global.HSEngine = {
-    version: '0.2.0',
+    version: '0.3.0',
     SIZE: SIZE,
     TYPES: TYPES,
     formatClock: formatClock,

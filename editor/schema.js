@@ -34,6 +34,24 @@
     { key: 'glowSize', label: 'Taille du halo', kind: 'number', def: 8 }
   ] };
 
+  var TEXT_FX = { title: 'Effets du texte', fields: [
+    { key: 'italic', label: 'Italique', kind: 'check', half: true, def: false },
+    { key: 'uppercase', label: 'Majuscules', kind: 'check', half: true, def: false },
+    { key: 'outline', label: 'Contour', kind: 'color', optional: true },
+    { key: 'outlineWidth', label: 'Épaisseur du contour', kind: 'number', def: 1, min: 0, step: 0.5 },
+    { key: 'shadow', label: 'Ombre portée', kind: 'color', optional: true },
+    { key: 'shadowX', label: 'Décalage X', kind: 'number', half: true, def: 2 },
+    { key: 'shadowY', label: 'Décalage Y', kind: 'number', half: true, def: 2 },
+    { key: 'shadowBlur', label: 'Flou de l’ombre', kind: 'number', def: 4, min: 0 },
+    { key: 'gradient', label: 'Dégradé : 2ᵉ couleur (la 1ʳᵉ est la couleur du texte)', kind: 'color', optional: true },
+    { key: 'gradientAngle', label: 'Angle du dégradé (°)', kind: 'number', def: 180 },
+    { key: 'textFx', label: 'Effet animé', kind: 'select', options: [['', 'Aucun'], ['pulse', 'Pulsation'],
+      ['flicker', 'Néon qui grésille'], ['glitch', 'Glitch'], ['wave', 'Vague']] },
+    { key: 'textFxSpeed', label: 'Durée d’un cycle (s)', kind: 'number', optional: true, min: 0.1, step: 0.1 },
+    { key: 'glitchColor1', label: 'Glitch : couleur 1', kind: 'color', half: true, def: '#ff00c1' },
+    { key: 'glitchColor2', label: 'Glitch : couleur 2', kind: 'color', half: true, def: '#00fff9' }
+  ] };
+
   var SENSOR_RANGE_GROUP = { title: 'Capteur', fields: [
     { key: 'sensor', label: 'Capteur', kind: 'sensor' },
     { key: 'min', label: 'Min', kind: 'number', half: true, def: 0 },
@@ -50,13 +68,13 @@
 
   var TYPES = {
     text: { label: 'Texte', icon: 'T', groups: [
-      { title: 'Contenu', fields: [{ key: 'text', label: 'Texte', kind: 'textarea' }] }, TEXT_STYLE, GEOMETRY] },
+      { title: 'Contenu', fields: [{ key: 'text', label: 'Texte', kind: 'textarea' }] }, TEXT_STYLE, TEXT_FX, GEOMETRY] },
 
     clock: { label: 'Horloge', icon: '◷', groups: [
       { title: 'Format', fields: [{ key: 'format', label: 'Format', kind: 'select', options: [
         ['HH:mm', '23:59'], ['HH:mm:ss', '23:59:59'], ['hh:mm A', '11:59 PM'], ['DD/MM', '31/12'],
         ['DD/MM/YYYY', '31/12/2026'], ['ddd DD/MM', 'LUN 31/12'], ['ddd', 'LUN']], allowCustom: true }] },
-      TEXT_STYLE, GEOMETRY] },
+      TEXT_STYLE, TEXT_FX, GEOMETRY] },
 
     value: { label: 'Valeur', icon: '42', groups: [
       { title: 'Capteur', fields: [
@@ -67,7 +85,7 @@
         { key: 'label', label: 'Libellé', kind: 'text' },
         { key: 'labelSize', label: 'Taille libellé', kind: 'number', half: true, optional: true },
         { key: 'labelColor', label: 'Couleur libellé', kind: 'color', optional: true }] },
-      TEXT_STYLE, GEOMETRY] },
+      TEXT_STYLE, TEXT_FX, GEOMETRY] },
 
     ring: { label: 'Jauge circulaire', icon: '◔', groups: [
       SENSOR_RANGE_GROUP,

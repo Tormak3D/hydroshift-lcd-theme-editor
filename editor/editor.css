@@ -164,3 +164,4 @@ button.danger, .menu-list button.danger { color: #ff6b6b; }
 .swatch.add { background: #262b36; color: var(--muted); font-size: 15px; line-height: 20px; }
 .swatch.add:disabled { opacity: .35; outline: none; }
 header button, header select { white-space: nowrap; }
+.font-sample { font-size: 20px; padding: 4px 2px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

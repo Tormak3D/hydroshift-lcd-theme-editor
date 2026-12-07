@@ -21,6 +21,8 @@ Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ gén
   (sens normal ou miroir), compte-tours, barre LED « shift light », afficheur 7 segments, jauge linéaire, thermomètre,
   compteur à rouleaux, témoins lumineux, graphique d'historique, cadres, images.
 - **Fonds** : couleur, image, GIF ou vidéo, avec filtres (teinte, saturation, luminosité, flou).
+- **Polices personnalisées** (`.ttf`, `.otf`, `.woff`) importées dans le thème, et **effets de texte** : contour, ombre portée,
+  dégradé, italique, majuscules, effets animés (pulsation, néon qui grésille, glitch, vague).
 - **Zones de couleur** par seuil et **mémoire du maximum** sur les jauges.
 - **Règles dynamiques** : au-delà d'un seuil (avec hystérésis), n'importe quelle propriété change : couleurs, texte,
   clignotement, vidéo de fond…
@@ -78,6 +80,8 @@ Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications 
 | Déplacer / redimensionner | Glisser l'élément / ses poignées (Maj = garder les proportions), flèches = 1 px (Maj = 10 px) |
 | Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
 | Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
+| Polices | Réglages du thème (rien de sélectionné) → **Polices du thème** → **+ Importer une police…** ; elle apparaît ensuite dans tous les champs « Police » du thème (renommer : modifier son nom, les éléments suivent) |
+| Effets de texte | Groupe « Effets du texte » des textes, heures et valeurs : contour, ombre, dégradé, effet animé |
 | Couleurs | Bouton ◐ à côté de chaque couleur : favoris du thème (« + » pour ajouter la couleur actuelle, clic droit pour retirer), couleurs récentes, couleurs déjà utilisées dans le thème |
 | Fond / images | Liste des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens |
 | Calques | Ordre ▲ ▼, masquer ●, renommer (double-clic ou F2), dupliquer (Ctrl+D), supprimer (Suppr) |
@@ -115,3 +119,4 @@ Désinstaller :
 3. ✅ Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
 4. ✅ Gestion des thèmes (import/export .zip, corbeille) et des emplacements, publication instantanée sans droits admin avec rechargement à chaud sur l'écran
    - ✅ Bibliothèque de thèmes commune à tous les utilisateurs (`%ProgramData%`)
+5. ✅ Polices personnalisées et effets de texte

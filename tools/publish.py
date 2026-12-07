@@ -23,7 +23,7 @@ import uuid
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_GA2V = r"C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v"
-FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm)$", re.I)
+FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm|ttf|otf|woff2?)$", re.I)
 RUNTIME = ("hs-engine.js", "hs-loader.js")
 TAG = "custom/hs-loader.js"
 KEEP_DIRS = 2  # published theme folders kept (the screen may still play a video from the previous one)

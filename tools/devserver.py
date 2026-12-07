@@ -47,7 +47,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THEMES = None  # theme library, set by main()
 DEFAULT_GA2V = r"C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v"
 DIR_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
-FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm)$", re.I)
+FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm|ttf|otf|woff2?)$", re.I)
 MAX_UPLOAD = 300 * 1024 * 1024
 MAX_UNZIPPED = 600 * 1024 * 1024
 SLOTS = ("Atmosphere", "PlanetCity", "Radio", "Robot", "Steampunk", "Time")
@@ -91,6 +91,8 @@ def safe_join(base, rel):
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     ga2v = DEFAULT_GA2V
+    extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map, **{
+        ".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2"})
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")

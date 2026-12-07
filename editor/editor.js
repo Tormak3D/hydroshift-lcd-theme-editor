@@ -610,7 +610,8 @@
       case 'sensor':
       case 'font': {
         var opts = f.kind === 'sensor' ? S.SENSORS : f.kind === 'font'
-          ? [['', 'Par défaut (sans-serif)']].concat(state.fonts.map(function (x) { return [x, x]; }))
+          ? [['', 'Par défaut (sans-serif)']].concat(themeFonts().map(function (x) { return [x, x + ' (police du thème)']; }),
+              state.fonts.filter(function (x) { return themeFonts().indexOf(x) < 0; }).map(function (x) { return [x, x]; }))
           : f.options;
         var sel = el('select');
         var found = false;
@@ -635,7 +636,7 @@
         var fs = el('select');
         fs.appendChild(el('option', { value: '', text: '(aucun)' }));
         var g1 = el('optgroup', { label: 'Fichiers du thème' });
-        state.files.forEach(function (n) { g1.appendChild(el('option', { value: n, text: n })); });
+        state.files.filter(function (n) { return !FONT_RE.test(n); }).forEach(function (n) { g1.appendChild(el('option', { value: n, text: n })); });
         fs.appendChild(g1);
         var g2 = el('optgroup', { label: 'Médias L-Connect' });
         state.ga2vMedia.filter(function (m) { return !f.accept || f.accept.indexOf('video') >= 0 || !/\.(mp4|webm)$/i.test(m); })
@@ -684,6 +685,7 @@
         if (themeGroup) themeGroup.appendChild(el('div', { class: 'hint warn', text: '⚠ L’emplacement ' + state.theme.slot + ' est aussi choisi par « ' +
           clash.join(' », « ') + ' ». À l’installation, seul le premier dossier par ordre alphabétique le garde : choisis un autre emplacement pour l’un des deux.' }));
       }
+      box.appendChild(fontsGroup());
       box.appendChild(bindingsGroup(targetObj({ target: 'bg' }), bindableProps('@background'),
         'Liaisons du fond', 'Ex. : la teinte de la vidéo suit la température du CPU.'));
       box.appendChild(el('div', { class: 'hint', text: 'Clique sur un élément de l\'écran pour le modifier. Glisser = déplacer, poignées = redimensionner (Maj = garder les proportions), flèches = 1 px (Maj = 10 px).' }));
@@ -1005,6 +1007,60 @@
         }) });
       }) });
     });
+  }
+
+  // ---------------------------------------------------------------- theme fonts
+  // theme.fonts: [{ family, src }]: font files of the theme folder, usable in every "Police" field
+  var FONT_RE = /\.(ttf|otf|woff2?)$/i;
+  function themeFonts() {
+    return ((state.theme && state.theme.fonts) || []).map(function (f) { return f.family; }).filter(Boolean);
+  }
+  function fontFamilyFrom(file) {
+    var base = file.replace(FONT_RE, '').replace(/[-_]+(regular|normal|book)$/i, '').replace(/[-_]+/g, ' ').trim() || 'Police';
+    var used = themeFonts().concat(state.fonts), name = base, n = 2;
+    while (used.indexOf(name) >= 0) name = base + ' ' + n++;
+    return name;
+  }
+  // rename the family everywhere it is used (elements and rule actions)
+  function renameFontUses(from, to) {
+    state.theme.elements.forEach(function (e) { if (e.font === from) { if (to) e.font = to; else delete e.font; } });
+    (state.theme.rules || []).forEach(function (r) {
+      (r.actions || []).forEach(function (a) { if (a.prop === 'font' && a.value === from) a.value = to; });
+    });
+  }
+  function fontsGroup() {
+    var fonts = state.theme.fonts || [];
+    var fields = el('div', { class: 'fields' });
+    var save = function () { if (fonts.length) state.theme.fonts = fonts; else delete state.theme.fonts; rebuild(); commit(); };
+    fonts.forEach(function (f, i) {
+      var name = el('input', { type: 'text', value: f.family || '', title: 'Nom de la police (celui des champs « Police »)' });
+      name.addEventListener('change', function () {
+        var v = name.value.trim().replace(/["\\]/g, '');
+        if (!v || v === f.family) { name.value = f.family; return; }
+        if (themeFonts().indexOf(v) >= 0) { toast('Une police du thème porte déjà ce nom', 3000); name.value = f.family; return; }
+        renameFontUses(f.family, v); f.family = v; save();
+      });
+      var sample = el('div', { class: 'font-sample', text: 'Abc 0123 °C' });
+      sample.style.fontFamily = '"' + (f.family || '') + '", sans-serif';
+      var uses = state.theme.elements.filter(function (e) { return e.font === f.family; }).length;
+      fields.appendChild(el('div', { class: 'action' }, [
+        el('div', { class: 'row' }, [name, el('button', { text: '✕', title: 'Retirer la police du thème (le fichier reste dans le dossier)', onclick: function () {
+          if (uses && !confirm('« ' + f.family + ' » est utilisée par ' + uses + ' élément(s), qui reprendront la police par défaut. Retirer ?')) return;
+          renameFontUses(f.family, undefined); fonts.splice(i, 1); save();
+        } })]),
+        sample,
+        el('div', { class: 'hint', text: f.src + (uses ? ' · utilisée par ' + uses + ' élément(s)' : ' · pas encore utilisée') })]));
+    });
+    fields.appendChild(el('button', { text: '+ Importer une police…', title: '.ttf, .otf, .woff ou .woff2', onclick: function () {
+      uploadFile('.ttf,.otf,.woff,.woff2', function (file) {
+        if (!file || !FONT_RE.test(file)) { toast('Ce n’est pas un fichier de police (.ttf, .otf, .woff, .woff2)', 4000); return; }
+        var existing = fonts.find(function (x) { return x.src === file; });
+        if (existing) { rebuild(); toast('Fichier remplacé : ' + existing.family); return; }
+        fonts.push({ family: fontFamilyFrom(file), src: file }); save();
+      });
+    } }));
+    if (!fonts.length) fields.appendChild(el('div', { class: 'hint', text: 'Ajoute tes propres polices (.ttf, .otf, .woff…) : elles apparaissent ensuite dans les champs « Police » de tous les éléments de ce thème et sont publiées avec lui.' }));
+    return el('div', { class: 'group' }, [el('h3', { text: 'Polices du thème' }), fields]);
   }
 
   // ---------------------------------------------------------------- files

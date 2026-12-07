@@ -21,6 +21,7 @@ origine en haut à gauche.
 | `name` | Nom affiché dans les outils. |
 | `slot` | Style Express remplacé : `Atmosphere`, `PlanetCity`, `Radio`, `Robot`, `Steampunk` ou `Time`. Un seul thème par emplacement. |
 | `palette` | Couleurs favorites du thème (outil de l'éditeur, ignoré par le rendu). |
+| `fonts` | Polices du thème : `[{ "family": "Orbitron", "src": "Orbitron.ttf" }]` (fichiers `.ttf`, `.otf`, `.woff`, `.woff2` du dossier). `family` est le nom à mettre dans les champs `font`. Le nom est commun à toute la page : deux thèmes ne doivent pas donner le même nom à deux fichiers différents. |
 
 ## Chemins de fichiers
 
@@ -45,7 +46,15 @@ Champs communs : `id`, `name` (nom du calque, facultatif), `type`, `x`, `y`, `w`
 L'ordre du tableau est l'ordre d'empilement (le dernier est au-dessus).
 
 Style de texte commun (`text`, `clock`, `value`, centre de `ring`) :
-`font`, `size`, `color`, `weight`, `align` (`left`/`center`/`right`), `letterSpacing`, `glow` (couleur du halo), `glowSize`.
+`font` (police de L-Connect ou `family` d'une police du thème), `size`, `color`, `weight`, `align` (`left`/`center`/`right`),
+`letterSpacing`, `glow` (couleur du halo), `glowSize`.
+
+Effets de texte (`text`, `clock`, `value`) :
+`italic`, `uppercase` (booléens) ; `outline` (couleur du contour), `outlineWidth` (px, défaut 1) ;
+`shadow` (couleur de l'ombre portée), `shadowX`, `shadowY` (défaut 2), `shadowBlur` (défaut 4) ;
+`gradient` (2ᵉ couleur d'un dégradé allant de `color` à `gradient`), `gradientAngle` (deg, défaut 180 = haut → bas) ;
+`textFx` (effet animé : `pulse`, `flicker` néon qui grésille, `glitch`, `wave`), `textFxSpeed` (durée d'un cycle en s),
+`glitchColor1`, `glitchColor2` (défaut `#ff00c1`, `#00fff9`).
 
 ### Capteurs (`sensor`)
 
