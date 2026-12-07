@@ -1,6 +1,6 @@
 # Format `theme.json` (version 1)
 
-Un thème est un dossier `themes/<id>/` (tes thèmes, non versionnés ; les exemples versionnés sont dans `examples/`) contenant un `theme.json` et ses éventuels fichiers
+Un thème est un dossier `<id>/` de la bibliothèque `%ProgramData%\HydroShift LCD Theme Editor\themes\` (commune à tous les utilisateurs du PC ; les exemples versionnés sont dans `examples/`) contenant un `theme.json` et ses éventuels fichiers
 (images, GIF, vidéos). L'écran fait **480 × 480 px** ; toutes les positions sont en pixels,
 origine en haut à gauche.
 

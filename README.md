@@ -30,19 +30,32 @@ Thèmes d'écran personnalisés pour l'AIO **Lian Li HydroShift LCD (1ʳᵉ gén
 
 ## Principe
 L-Connect affiche l'écran à partir d'une page web (`Assets/ga2v`). On y ajoute un petit moteur
-(`runtime/`) qui dessine nos thèmes (`themes/<id>/theme.json`) quand l'emplacement Style Express
+(`runtime/`) qui dessine nos thèmes (`<id>/theme.json` de la bibliothèque) quand l'emplacement Style Express
 choisi dans `slot` est sélectionné. Détails : [docs/REVERSE-ENGINEERING.md](docs/REVERSE-ENGINEERING.md).
 
 ## Arborescence
 | Dossier | Contenu |
 |---|---|
 | `runtime/` | `hs-engine.js` (rendu d'un thème), `hs-loader.js` (liaison avec la page L-Connect) |
-| `themes/` | Tes thèmes (non versionnés) : un dossier par thème, `theme.json` + fichiers (images, vidéos) |
-| `examples/` | Thèmes d'exemple versionnés, copiés une fois dans `themes/` au premier lancement de l'éditeur |
+| `examples/` | Thèmes d'exemple versionnés, copiés une fois dans la bibliothèque au premier lancement de l'éditeur |
 | `scripts/` | `install.ps1`, `uninstall.ps1` (demandent les droits admin) |
 | `editor/` | L'éditeur visuel (servi par `tools/devserver.py`) |
 | `tools/` | `devserver.py` (serveur local de l'éditeur), `publish.py` (publication sur l'écran), `preview.html` (aperçu simple) |
 | `docs/` | [Format des thèmes](docs/THEME-FORMAT.md), notes de rétro-ingénierie |
+
+### Où sont les thèmes
+Dans une **bibliothèque commune à tous les comptes Windows du PC** :
+`%ProgramData%\HydroShift LCD Theme Editor\themes\` (un dossier par thème : `theme.json` + images, vidéos).
+Menu **Thème ▾ → Ouvrir le dossier des thèmes** pour y accéder. Elle ne fait pas partie du dépôt et
+`uninstall.ps1` ne la supprime pas.
+
+- L'installation admin donne au groupe *Utilisateurs* le droit de modifier la bibliothèque et
+  `Assets\ga2v\custom\` : n'importe quel compte peut éditer et publier. Contrepartie : tout compte local
+  peut changer ce qu'affiche l'écran (`-GrantTo` de `install.ps1` pour restreindre à un compte).
+- Les thèmes de l'ancien dossier `themes\` du dépôt (versions précédentes) y sont copiés automatiquement
+  une fois ; l'original reste en place, marqué `.migrated`.
+- Autre emplacement : variable d'environnement `HS_THEMES_DIR`, ou `--themes` (`devserver.py`, `publish.py`)
+  et `-Themes` (`install.ps1`).
 
 ## Utilisation
 Lancer l'éditeur (Python 3 requis) :
@@ -74,7 +87,7 @@ Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications 
 | Annuler / Enregistrer | Ctrl+Z / Ctrl+Y, Ctrl+S |
 | Envoyer sur l'écran | **Publier sur l'écran** (enregistre puis publie tous les thèmes ; la première fois : installation admin) |
 | Emplacements | Bouton **Emplacements** : quel thème remplace chacun des 6 Style Express, sans conflit possible (« Appliquer et publier ») |
-| Gérer les thèmes | Menu **Thème ▾** : nouveau, dupliquer, importer / exporter en `.zip` (pour partager un thème), supprimer (déplacé dans `themes/.trash`) |
+| Gérer les thèmes | Menu **Thème ▾** : nouveau, dupliquer, importer / exporter en `.zip` (pour partager un thème), ouvrir le dossier des thèmes, supprimer (déplacé dans `.trash` de la bibliothèque) |
 
 Chaque thème remplace l'emplacement Style Express choisi dans ses propriétés : sélectionne cet
 emplacement dans L-Connect 3 → HydroShift LCD → Style Express.
@@ -101,3 +114,4 @@ Désinstaller :
    - ✅ Jauge linéaire / thermomètre, compteur à rouleaux, témoins lumineux, mémoire du maximum
 3. ✅ Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
 4. ✅ Gestion des thèmes (import/export .zip, corbeille) et des emplacements, publication instantanée sans droits admin avec rechargement à chaud sur l'écran
+   - ✅ Bibliothèque de thèmes commune à tous les utilisateurs (`%ProgramData%`)

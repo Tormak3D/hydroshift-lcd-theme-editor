@@ -20,3 +20,4 @@ if (Test-Path $custom) { Remove-Item $custom -Recurse -Force }
 
 Start-LConnectService
 Write-Host "Custom themes removed, L-Connect is back to its original Style Express." -ForegroundColor Green
+Write-Host "Your themes are kept in $(Join-Path $env:ProgramData 'HydroShift LCD Theme Editor\themes') (delete that folder by hand if you no longer want them)."

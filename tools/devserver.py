@@ -1,12 +1,18 @@
-"""Local server for the theme editor and preview. Listens on 127.0.0.1 only.
+r"""Local server for the theme editor and preview. Listens on 127.0.0.1 only.
 
-    python tools/devserver.py [--port 8765] [--ga2v "C:/Program Files/Lian-Li/L-Connect 3/Assets/ga2v"]
+    python tools/devserver.py [--port 8765] [--ga2v "C:/Program Files/Lian-Li/L-Connect 3/Assets/ga2v"] [--themes DIR]
+
+The theme library is shared by all Windows users: %ProgramData%\HydroShift LCD Theme Editor\themes
+(or HS_THEMES_DIR / --themes). Themes of the repository's old themes/ folder are copied there once.
 
 Serves:
   /                              -> redirects to /editor/
-  /...                           -> repository root (editor/, runtime/, themes/, tools/ ...)
+  /...                           -> repository root (editor/, runtime/, tools/ ...)
+  /themes/<dir>/<file>           -> theme library files
   /ga2v/...                      -> L-Connect's own ga2v folder (read only), for its media and fonts
-  GET  /api/themes               -> list of themes/<dir>/theme.json
+  GET  /api/info                 -> {"themesDir", "themesWritable"}
+  POST /api/open-folder          -> opens the library folder in the Explorer
+  GET  /api/themes               -> list of <library>/<dir>/theme.json
   POST /api/themes               -> create a theme {"dir", "name", "from"?}
   GET  /api/themes/<dir>         -> {"theme": ..., "files": [...]}
   PUT  /api/themes/<dir>/theme.json      -> save
@@ -15,9 +21,9 @@ Serves:
   GET  /api/fonts.css            -> @font-face rules of the ga2v fonts, rewritten to /ga2v/fonts/
   POST /api/install              -> runs scripts/install.ps1 (asks for admin rights)
   GET  /api/screen               -> screen status (installed, writable, up to date...)
-  POST /api/publish              -> publishes themes/ to the screen without admin rights (409 if install needed)
+  POST /api/publish              -> publishes the library to the screen without admin rights (409 if install needed)
   POST /api/slots                -> {"assign": {"Robot": "<dir>"|null, ...}} rewrites the themes' slots
-  DELETE /api/themes/<dir>       -> moves the theme to themes/.trash/
+  DELETE /api/themes/<dir>       -> moves the theme to <library>/.trash/
   GET  /api/themes/<dir>/export  -> theme folder as a .zip
   POST /api/import?name=x.zip    -> imports a theme .zip (raw body)
 Open http://127.0.0.1:8765/
@@ -38,7 +44,7 @@ import urllib.parse
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-THEMES = os.path.join(REPO, "themes")
+THEMES = None  # theme library, set by main()
 DEFAULT_GA2V = r"C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v"
 DIR_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm)$", re.I)
@@ -180,12 +186,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 script = os.path.join(REPO, "scripts", "install.ps1")
                 shell = shutil.which("pwsh") or shutil.which("powershell") or "powershell"
                 subprocess.Popen([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Ga2v", self.ga2v,
-                                  "-Python", sys.executable],
+                                  "-Themes", THEMES, "-Python", sys.executable],
                                  creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
                 return self.send_json({"ok": True})
             if path == "/api/publish":
                 try:
-                    r = publish.publish(self.ga2v, REPO)
+                    r = publish.publish(self.ga2v, THEMES, REPO)
                 except publish.NeedsInstall as e:
                     return self.send_json({"error": "install required", "needsInstall": e.args[0]}, 409)
                 return self.send_json(dict(r, ok=True))
@@ -212,6 +218,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         write_theme(d, t)
                         changed.append(name)
                 return self.send_json({"ok": True, "changed": changed})
+            if path == "/api/open-folder":
+                os.startfile(THEMES)
+                return self.send_json({"ok": True})
             if path == "/api/import":
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 return self.send_json(self.import_zip(self.read_body(), (q.get("name") or ["theme.zip"])[0]))
@@ -264,7 +273,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         os.makedirs(trash, exist_ok=True)
         dst = os.path.join(trash, os.path.basename(d) + "-" + time.strftime("%Y%m%d-%H%M%S"))
         shutil.move(d, dst)
-        return self.send_json({"ok": True, "trash": os.path.relpath(dst, REPO)})
+        return self.send_json({"ok": True, "trash": dst})
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
@@ -292,7 +301,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(data)
             return
         if path == "/api/screen":
-            return self.send_json(publish.status(self.ga2v, REPO))
+            return self.send_json(publish.status(self.ga2v, THEMES, REPO))
+        if path == "/api/info":
+            return self.send_json({"themesDir": THEMES, "themesWritable": publish._writable(THEMES)})
         m = re.match(r"^/api/themes/([^/]+)$", path)
         if m:
             d = self.theme_dir(urllib.parse.unquote(m.group(1)))
@@ -313,7 +324,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(out)
         if path == "/api/themes":
             out = []
-            tdir = os.path.join(REPO, "themes")
+            tdir = THEMES
             for name in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
                 f = os.path.join(tdir, name, "theme.json")
                 if os.path.isfile(f):
@@ -333,47 +344,37 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         for rule in re.findall(r"@font-face\{[^}]*\}", fh.read()):
                             css.append(rule.replace("url(../fonts/", "url(/ga2v/fonts/"))
             return self.send_bytes("\n".join(css).encode(), "text/css")
-        if path.startswith("/ga2v/"):
-            f = safe_join(self.ga2v, urllib.parse.unquote(path[len("/ga2v/"):]))
-            if not f or not os.path.isfile(f):
-                return self.send_error(404)
-            ctype = self.guess_type(f)
-            with open(f, "rb") as fh:
-                return self.send_bytes(fh.read(), ctype)
+        for prefix, base in (("/ga2v/", self.ga2v), ("/themes/", THEMES)):
+            if path.startswith(prefix):
+                rel = urllib.parse.unquote(path[len(prefix):])
+                f = safe_join(base, rel)
+                if not f or not os.path.isfile(f) or any(p.startswith(".") for p in rel.split("/")):
+                    return self.send_error(404)
+                return self.send_file(f)
         return super().do_GET()
 
-
-def seed_examples():
-    """Copy examples/<dir> into themes/ once (themes/ is the user's local, git-ignored workspace).
-    themes/.seeded remembers what was already offered, so a deleted example does not come back."""
-    examples = os.path.join(REPO, "examples")
-    seeded_file = os.path.join(THEMES, ".seeded")
-    os.makedirs(THEMES, exist_ok=True)
-    seeded = set()
-    if os.path.isfile(seeded_file):
-        with open(seeded_file, encoding="utf-8") as fh:
-            seeded = {l.strip() for l in fh if l.strip()}
-    added = []
-    for name in sorted(os.listdir(examples)) if os.path.isdir(examples) else []:
-        src = os.path.join(examples, name)
-        if name in seeded or not os.path.isfile(os.path.join(src, "theme.json")):
-            continue
-        dst = os.path.join(THEMES, name)
-        if not os.path.exists(dst):
-            shutil.copytree(src, dst)
-            print(f"Example theme added: themes/{name}", flush=True)
-        added.append(name)
-    if added:
-        with open(seeded_file, "a", encoding="utf-8") as fh:
-            fh.writelines(n + "\n" for n in added)
+    def send_file(self, f):
+        """Streams a file (theme videos can be large)."""
+        with open(f, "rb") as fh:
+            self.send_response(200)
+            self.send_header("Content-Type", self.guess_type(f))
+            self.send_header("Content-Length", str(os.fstat(fh.fileno()).st_size))
+            self.end_headers()
+            try:
+                shutil.copyfileobj(fh, self.wfile)
+            except (ConnectionError, OSError):
+                pass
 
 
 def main():
-    seed_examples()
+    global THEMES
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--ga2v", default=DEFAULT_GA2V)
+    ap.add_argument("--themes", default=None, help="theme library (default: shared folder in %%ProgramData%%)")
     a = ap.parse_args()
+    THEMES = publish.prepare_library(os.path.abspath(a.themes) if a.themes else None)
+    print("Theme library: " + THEMES, flush=True)
     Handler.ga2v = a.ga2v
     handler = functools.partial(Handler, directory=REPO)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler)

@@ -49,7 +49,8 @@ L'interface renvoie son profil au service à son ouverture.
 - Pas de 7ᵉ entrée dans la liste sans modifier l'exécutable.
 
 ## Publication sans redémarrage (étape 4)
-- `install.ps1` (admin) donne au compte de l'utilisateur le droit de modifier `Assets\ga2v\custom\` (`icacls … (OI)(CI)M`).
+- `install.ps1` (admin) donne au groupe *Utilisateurs* (SID `S-1-5-32-545`, indépendant de la langue de Windows) le droit
+  de modifier `Assets\ga2v\custom\` et la bibliothèque `%ProgramData%\HydroShift LCD Theme Editor\` (`icacls … (OI)(CI)M`).
 - `tools/publish.py` réécrit ensuite `custom\` sans droits admin : thèmes copiés dans `custom\themes-<horodatage>\`
   (les 2 derniers dossiers sont gardés : une vidéo encore lue par l'écran ne peut pas être supprimée),
   `themes.js`, `published.json` (empreinte pour l'état « à jour » de l'éditeur), puis `version.js` en dernier.

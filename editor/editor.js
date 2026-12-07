@@ -1173,14 +1173,14 @@
   // ---------------------------------------------------------------- theme files: delete / export / import
   function deleteTheme() {
     if (!state.theme) return;
-    if (!confirm('Supprimer le thème « ' + (state.theme.name || state.dir) + ' » ?\n\nIl est déplacé dans themes/.trash (récupérable à la main). Pense à republier pour le retirer de l\'écran.')) return;
+    if (!confirm('Supprimer le thème « ' + (state.theme.name || state.dir) + ' » ?\n\nIl est déplacé dans le dossier .trash de la bibliothèque (récupérable à la main). Pense à republier pour le retirer de l\'écran.')) return;
     var dir = state.dir;
     api('DELETE', '/api/themes/' + dir).then(function () {
       setDirty(false);
       state.dir = null;
       return refreshThemeList();
     }).then(function (list) {
-      toast('Thème supprimé (déplacé dans themes/.trash)', 4000);
+      toast('Thème supprimé (déplacé dans le dossier .trash)', 4000);
       if (list.length) return loadTheme(list[0].dir);
       state.theme = null; if (state.inst) { state.inst.destroy(); state.inst = null; }
       renderLayers(); renderRules(); renderProps();
@@ -1266,6 +1266,12 @@
     $('btnImport').onclick = importTheme;
     $('btnExport').onclick = exportTheme;
     $('btnDelTheme').onclick = deleteTheme;
+    $('btnOpenLib').onclick = function () { api('POST', '/api/open-folder').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
+    api('GET', '/api/info').then(function (info) {
+      var n = $('libPath');
+      n.textContent = info.themesDir + (info.themesWritable ? '' : ' (lecture seule : relance l’installation admin)');
+      n.classList.toggle('warn', !info.themesWritable);
+    }).catch(function () {});
     refreshScreenStatus();
     setInterval(refreshScreenStatus, 15000);
     $('btnNew').onclick = function () { if (confirmLeave()) createTheme(null); };
