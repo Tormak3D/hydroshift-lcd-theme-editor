@@ -62,7 +62,7 @@ chosen in `slot` is selected. Details: [docs/REVERSE-ENGINEERING.md](docs/REVERS
 | `examples/` | Versioned example themes, copied once into the library the first time the editor starts |
 | `scripts/` | `install.ps1`, `uninstall.ps1` (ask for admin rights) |
 | `editor/` | The visual editor (served by `tools/devserver.py`) |
-| `tools/` | `devserver.py` (local editor server), `publish.py` (publishing to the screen), `preview.html` (simple preview), `i18n_check.py` (translations) |
+| `tools/` | `devserver.py` (local editor server), `publish.py` (publishing to the screen), `preview.html` (simple preview, `?theme=<folder>` opens a theme), `i18n_check.py` (translations) |
 | `docs/` | [Theme format](docs/THEME-FORMAT.md), reverse-engineering notes |
 
 ### Where the themes are

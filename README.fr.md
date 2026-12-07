@@ -62,7 +62,7 @@ choisi dans `slot` est sélectionné. Détails : [docs/REVERSE-ENGINEERING.fr.md
 | `examples/` | Thèmes d'exemple versionnés, copiés une fois dans la bibliothèque au premier lancement de l'éditeur |
 | `scripts/` | `install.ps1`, `uninstall.ps1` (demandent les droits admin) |
 | `editor/` | L'éditeur visuel (servi par `tools/devserver.py`) |
-| `tools/` | `devserver.py` (serveur local de l'éditeur), `publish.py` (publication sur l'écran), `preview.html` (aperçu simple), `i18n_check.py` (traductions) |
+| `tools/` | `devserver.py` (serveur local de l'éditeur), `publish.py` (publication sur l'écran), `preview.html` (aperçu simple, `?theme=<dossier>` ouvre un thème), `i18n_check.py` (traductions) |
 | `docs/` | [Format des thèmes](docs/THEME-FORMAT.fr.md), notes de rétro-ingénierie |
 
 ### Où sont les thèmes
