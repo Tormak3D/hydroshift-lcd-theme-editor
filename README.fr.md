@@ -164,7 +164,7 @@ Désinstaller :
 6. ✅ Interface traduisible (i18n), français et anglais
 
 ## Licence
-Copyright © 2026 Tormak. Publié sous [licence publique générale GNU v3.0](LICENSE) (GPL-3.0).
+Copyright © 2026 [Tormak3D](https://github.com/Tormak3D). Publié sous [licence publique générale GNU v3.0](LICENSE) (GPL-3.0).
 
 Tu peux utiliser, étudier, modifier et partager ce projet, y compris commercialement, à condition que toute version
 distribuée reste sous GPL-3.0, avec son code source et cette mention. Une copie fermée vendue n'est pas autorisée.

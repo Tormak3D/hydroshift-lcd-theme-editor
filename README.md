@@ -165,7 +165,7 @@ Uninstall:
 6. ✅ Translatable interface (i18n), French and English
 
 ## License
-Copyright © 2026 Tormak. Released under the [GNU General Public License v3.0](LICENSE) (GPL-3.0).
+Copyright © 2026 [Tormak3D](https://github.com/Tormak3D). Released under the [GNU General Public License v3.0](LICENSE) (GPL-3.0).
 
 You may use, study, modify and share this project, including commercially, as long as any version you distribute
 stays under the GPL-3.0 with its source code and keeps this notice. A closed-source copy for sale is not allowed.
