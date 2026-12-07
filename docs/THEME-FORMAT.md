@@ -21,11 +21,14 @@ origine en haut à gauche.
 | `name` | Nom affiché dans les outils. |
 | `slot` | Style Express remplacé : `Atmosphere`, `PlanetCity`, `Radio`, `Robot`, `Steampunk` ou `Time`. Un seul thème par emplacement. |
 | `palette` | Couleurs favorites du thème (outil de l'éditeur, ignoré par le rendu). |
-| `fonts` | Polices du thème : `[{ "family": "Orbitron", "src": "Orbitron.ttf" }]` (fichiers `.ttf`, `.otf`, `.woff`, `.woff2` du dossier). `family` est le nom à mettre dans les champs `font`. Le nom est commun à toute la page : deux thèmes ne doivent pas donner le même nom à deux fichiers différents. |
+| `fonts` | Polices du thème : `[{ "family": "Orbitron", "src": "@shared/Orbitron.ttf" }]` (fichiers `.ttf`, `.otf`, `.woff`, `.woff2` de la bibliothèque commune ou du dossier du thème). `family` est le nom à mettre dans les champs `font`. Le nom est commun à toute la page : deux thèmes ne doivent pas donner le même nom à deux fichiers différents. |
 
 ## Chemins de fichiers
 
-- `fond.mp4` : fichier du dossier du thème.
+- `@shared/fond.mp4` : fichier de la bibliothèque commune `%ProgramData%\HydroShift LCD Theme Editor\media\`,
+  partagée par tous les thèmes (c'est là que l'éditeur range les fichiers importés). À la publication, seuls les fichiers
+  utilisés par un thème sont copiés sur l'écran ; un export `.zip` les met dans le dossier du thème pour qu'il reste autonome.
+- `fond.mp4` : fichier du dossier du thème (thèmes plus anciens, thèmes importés en `.zip`).
 - `@ga2v/media/xxx.webm` : fichier d'origine de L-Connect (`Assets/ga2v/`), non copié dans le dépôt.
 - `https://…` / `data:` : utilisés tels quels.
 

@@ -9,9 +9,12 @@ Serves:
   /                              -> redirects to /editor/
   /...                           -> repository root (editor/, runtime/, tools/ ...)
   /themes/<dir>/<file>           -> theme library files
+  /media/<file>                  -> shared media of all themes ("@shared/<file>" in a theme)
   /ga2v/...                      -> L-Connect's own ga2v folder (read only), for its media and fonts
   GET  /api/info                 -> {"themesDir", "themesWritable"}
-  POST /api/open-folder          -> opens the library folder in the Explorer
+  POST /api/open-folder[?media=1] -> opens the library (or shared media) folder in the Explorer
+  GET  /api/media                -> shared media [{"name", "size", "users": [theme dirs]}]
+  PUT  /api/media/<name>         -> uploads a shared file (raw body); same content = same file, else a new name
   GET  /api/themes               -> list of <library>/<dir>/theme.json
   POST /api/themes               -> create a theme {"dir", "name", "from"?}
   GET  /api/themes/<dir>         -> {"theme": ..., "files": [...]}
@@ -45,6 +48,7 @@ import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THEMES = None  # theme library, set by main()
+MEDIA = None   # shared media folder, set by main()
 DEFAULT_GA2V = r"C:\Program Files\Lian-Li\L-Connect 3\Assets\ga2v"
 DIR_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 FILE_RE = re.compile(r"^[\w .()-]{1,96}\.(png|jpe?g|gif|webp|svg|mp4|webm|ttf|otf|woff2?)$", re.I)
@@ -87,6 +91,27 @@ def safe_join(base, rel):
     if os.path.commonpath([path, os.path.normpath(base)]) != os.path.normpath(base):
         return None
     return path
+
+
+def save_shared(name, data):
+    """Stores an uploaded file in the shared media folder. A file with the same name and content is reused;
+    a different file with the same name gets a new name (never overwrite what other themes use)."""
+    os.makedirs(MEDIA, exist_ok=True)
+    base, ext = os.path.splitext(name)
+    candidate, n = name, 2
+    while os.path.exists(os.path.join(MEDIA, candidate)):
+        f = os.path.join(MEDIA, candidate)
+        if os.path.getsize(f) == len(data):
+            with open(f, "rb") as fh:
+                if fh.read() == data:
+                    return {"name": candidate, "src": publish.SHARED + candidate, "reused": True}
+        candidate = f"{base} ({n}){ext}"
+        n += 1
+    tmp = os.path.join(MEDIA, candidate + ".part")
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+    os.replace(tmp, os.path.join(MEDIA, candidate))
+    return {"name": candidate, "src": publish.SHARED + candidate, "reused": False}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -136,8 +161,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self.local_only():
             return
         parts = urllib.parse.unquote(urllib.parse.urlparse(self.path).path).split("/")
-        # /api/themes/<dir>/theme.json  |  /api/themes/<dir>/files/<name>
+        # /api/themes/<dir>/theme.json  |  /api/themes/<dir>/files/<name>  |  /api/media/<name>
         try:
+            if len(parts) == 4 and parts[1:3] == ["api", "media"]:
+                if not FILE_RE.match(parts[3]):
+                    return self.send_json({"error": "invalid file name"}, 400)
+                return self.send_json(dict(save_shared(parts[3], self.read_body()), ok=True))
             if len(parts) == 5 and parts[1:3] == ["api", "themes"] and parts[4] == "theme.json":
                 d = self.theme_dir(parts[3])
                 if not d or not os.path.isdir(d):
@@ -221,7 +250,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         changed.append(name)
                 return self.send_json({"ok": True, "changed": changed})
             if path == "/api/open-folder":
-                os.startfile(THEMES)
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                if q.get("media"):
+                    os.makedirs(MEDIA, exist_ok=True)
+                os.startfile(MEDIA if q.get("media") else THEMES)
                 return self.send_json({"ok": True})
             if path == "/api/import":
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
@@ -290,10 +322,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not d or not os.path.isfile(os.path.join(d, "theme.json")):
                 return self.send_json({"error": "unknown theme"}, 404)
             buf = io.BytesIO()
+            top = os.path.basename(d) + "/"
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-                for fn in sorted(os.listdir(d)):
-                    if fn == "theme.json" or FILE_RE.match(fn):
-                        zf.write(os.path.join(d, fn), os.path.basename(d) + "/" + fn)
+                local = sorted(fn for fn in os.listdir(d) if FILE_RE.match(fn))
+                for fn in local:
+                    zf.write(os.path.join(d, fn), top + fn)
+                # shared files go into the zip as files of the theme: the zip stands alone
+                text = json.dumps(read_theme(d), ensure_ascii=False, indent=2)
+                for fn in publish.shared_refs(read_theme(d)):
+                    src = os.path.join(MEDIA, fn)
+                    if not os.path.isfile(src):
+                        continue
+                    name = fn if fn not in local else "shared_" + fn
+                    zf.write(src, top + name)
+                    text = text.replace(json.dumps(publish.SHARED + fn), json.dumps(name))
+                zf.writestr(top + "theme.json", text + "\n")
             data = buf.getvalue()
             self.send_response(200)
             self.send_header("Content-Type", "application/zip")
@@ -304,8 +347,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if path == "/api/screen":
             return self.send_json(publish.status(self.ga2v, THEMES, REPO))
+        if path == "/api/media":
+            users = {}
+            for name in sorted(os.listdir(THEMES)) if os.path.isdir(THEMES) else []:
+                d = self.theme_dir(name)
+                if d and os.path.isfile(os.path.join(d, "theme.json")):
+                    try:
+                        for fn in publish.shared_refs(read_theme(d)):
+                            users.setdefault(fn, []).append(name)
+                    except ValueError:
+                        pass
+            out = []
+            for fn in sorted(os.listdir(MEDIA), key=str.lower) if os.path.isdir(MEDIA) else []:
+                f = os.path.join(MEDIA, fn)
+                if FILE_RE.match(fn) and os.path.isfile(f):
+                    out.append({"name": fn, "size": os.path.getsize(f), "users": users.get(fn, [])})
+            return self.send_json(out)
         if path == "/api/info":
-            return self.send_json({"themesDir": THEMES, "themesWritable": publish._writable(THEMES)})
+            return self.send_json({"themesDir": THEMES, "mediaDir": MEDIA, "themesWritable": publish._writable(THEMES)})
         m = re.match(r"^/api/themes/([^/]+)$", path)
         if m:
             d = self.theme_dir(urllib.parse.unquote(m.group(1)))
@@ -346,7 +405,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         for rule in re.findall(r"@font-face\{[^}]*\}", fh.read()):
                             css.append(rule.replace("url(../fonts/", "url(/ga2v/fonts/"))
             return self.send_bytes("\n".join(css).encode(), "text/css")
-        for prefix, base in (("/ga2v/", self.ga2v), ("/themes/", THEMES)):
+        for prefix, base in (("/ga2v/", self.ga2v), ("/themes/", THEMES), ("/media/", MEDIA)):
             if path.startswith(prefix):
                 rel = urllib.parse.unquote(path[len(prefix):])
                 f = safe_join(base, rel)
@@ -369,14 +428,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
-    global THEMES
+    global THEMES, MEDIA
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--ga2v", default=DEFAULT_GA2V)
     ap.add_argument("--themes", default=None, help="theme library (default: shared folder in %%ProgramData%%)")
     a = ap.parse_args()
     THEMES = publish.prepare_library(os.path.abspath(a.themes) if a.themes else None)
-    print("Theme library: " + THEMES, flush=True)
+    MEDIA = publish.media_dir(THEMES)
+    print("Theme library: " + THEMES + "\nShared media: " + MEDIA, flush=True)
     Handler.ga2v = a.ga2v
     handler = functools.partial(Handler, directory=REPO)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), handler)

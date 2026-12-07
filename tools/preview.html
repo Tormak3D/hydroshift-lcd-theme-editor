@@ -76,7 +76,8 @@
       current = dir;
       document.getElementById('meta').textContent = (theme.name || dir) + ' - emplacement : ' + (theme.slot || '(aucun)');
       const resolve = src => !src ? '' : /^(https?:|data:)/.test(src) ? src
-        : src.startsWith('@ga2v/') ? '/ga2v/' + src.slice(6) : '/themes/' + dir + '/' + src;
+        : src.startsWith('@ga2v/') ? '/ga2v/' + src.slice(6)
+        : src.startsWith('@shared/') ? '/media/' + src.slice(8) : '/themes/' + dir + '/' + src;
       if (inst) inst.destroy();
       inst = HSEngine.create(document.getElementById('screen'), theme, { resolve });
       push();

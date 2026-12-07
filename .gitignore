@@ -7,3 +7,6 @@ backup/
 # Versioned example themes live in examples/ and are copied into themes/ on first launch.
 themes/*
 !themes/.gitkeep
+
+# Shared media when the library falls back to the repository (normally in %ProgramData%)
+media/

@@ -67,6 +67,7 @@
       if (!src) return '';
       if (/^(https?:|data:|file:)/.test(src)) return src;
       if (src.indexOf('@ga2v/') === 0) return src.slice(6);             // original L-Connect media
+      if (src.indexOf('@shared/') === 0) return (entry.shared || '') + src.slice(8);   // shared media of all themes
       return (entry.base || '') + src;                                   // theme's own assets
     };
   }

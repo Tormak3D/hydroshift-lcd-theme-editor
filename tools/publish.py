@@ -29,6 +29,9 @@ TAG = "custom/hs-loader.js"
 KEEP_DIRS = 2  # published theme folders kept (the screen may still play a video from the previous one)
 APP_DIR = "HydroShift LCD Theme Editor"
 USERS_SID = "*S-1-5-32-545"  # BUILTIN\Users, whatever the Windows language
+SHARED = "@shared/"      # theme paths starting with this point to the shared media folder
+SHARED_DIR = "_shared"   # its published copy, next to the theme folders (theme folders start with a-z0-9)
+SHARED_RE = re.compile(r'"@shared/([^"\/]+)"')
 
 
 class NeedsInstall(Exception):
@@ -76,7 +79,7 @@ def collect(themes_dir):
                 slot = None
             else:
                 slots[slot] = tid
-        out.append({"id": tid, "dir": name, "path": path, "slot": slot, "theme": theme})
+        out.append({"id": tid, "dir": name, "path": path, "slot": slot, "theme": theme, "shared": shared_refs(theme)})
     return out, warnings
 
 
@@ -85,7 +88,7 @@ def fingerprint(themes_dir, repo=REPO):
     h = hashlib.sha1()
     for n in RUNTIME:
         h.update(n.encode() + _sha1_file(os.path.join(repo, "runtime", n)).encode())
-    tdir = themes_dir
+    tdir, used = themes_dir, set()
     for name in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
         d = os.path.join(tdir, name)
         if name.startswith(".") or not os.path.isfile(os.path.join(d, "theme.json")):
@@ -94,6 +97,18 @@ def fingerprint(themes_dir, repo=REPO):
             if fn == "theme.json" or FILE_RE.match(fn):
                 st = os.stat(os.path.join(d, fn))
                 h.update(f"{name}/{fn}|{st.st_size}|{st.st_mtime_ns}".encode())
+                if fn == "theme.json":
+                    try:
+                        used.update(shared_refs(json.loads(_read(os.path.join(d, fn)))))
+                    except ValueError:
+                        pass
+    media = media_dir(themes_dir)
+    for fn in sorted(used):
+        try:
+            st = os.stat(os.path.join(media, fn))
+            h.update(f"{SHARED}{fn}|{st.st_size}|{st.st_mtime_ns}".encode())
+        except OSError:
+            h.update(f"{SHARED}{fn}|missing".encode())
     return h.hexdigest()[:16]
 
 
@@ -139,6 +154,16 @@ def default_themes_dir():
         except OSError:
             pass
     return os.path.join(REPO, "themes")
+
+
+def media_dir(themes_dir):
+    """Shared media of every theme (images, videos, fonts): the "media" folder next to the theme library."""
+    return os.path.join(os.path.dirname(os.path.abspath(themes_dir)), "media")
+
+
+def shared_refs(theme):
+    """Names of the shared files a theme uses ("@shared/<name>" anywhere: background, elements, rules, fonts)."""
+    return sorted({n for n in SHARED_RE.findall(json.dumps(theme, ensure_ascii=False)) if FILE_RE.match(n)})
 
 
 def _lines(path):
@@ -250,6 +275,15 @@ def write_custom(ga2v, themes_dir=None, repo=REPO):
         for fn in os.listdir(e["path"]):
             if fn == "theme.json" or FILE_RE.match(fn):
                 shutil.copy2(os.path.join(e["path"], fn), os.path.join(dst, fn))
+    # shared media: only the files the themes use
+    media, shared_dst = media_dir(themes_dir), os.path.join(custom, pub_dir, SHARED_DIR)
+    for fn in sorted({n for e in entries for n in e["shared"]}):
+        src = os.path.join(media, fn)
+        if os.path.isfile(src):
+            os.makedirs(shared_dst, exist_ok=True)
+            shutil.copy2(src, os.path.join(shared_dst, fn))
+        else:
+            warnings.append(f"Fichier partagé introuvable : {fn}")
     for n in RUNTIME:
         src, dst = os.path.join(repo, "runtime", n), os.path.join(custom, n)
         if not os.path.isfile(dst) or _sha1_file(src) != _sha1_file(dst):
@@ -259,9 +293,9 @@ def write_custom(ga2v, themes_dir=None, repo=REPO):
              "window.HS_VERSION = " + json.dumps(stamp) + ";",
              "window.HS_THEMES = ["]
     for e in entries:
-        lines.append("  { id: %s, slot: %s, base: %s, theme: %s }," % (
+        lines.append("  { id: %s, slot: %s, base: %s, shared: %s, theme: %s }," % (
             json.dumps(e["id"]), json.dumps(e["slot"]), json.dumps("custom/%s/%s/" % (pub_dir, e["dir"])),
-            json.dumps(e["theme"], ensure_ascii=False)))
+            json.dumps("custom/%s/%s/" % (pub_dir, SHARED_DIR)), json.dumps(e["theme"], ensure_ascii=False)))
     lines.append("];")
     _write_atomic(os.path.join(custom, "themes.js"), "\n".join(lines) + "\n")
     _write_atomic(os.path.join(custom, "published.json"), json.dumps(

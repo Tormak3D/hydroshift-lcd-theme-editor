@@ -51,6 +51,12 @@ Dans une **bibliothèque commune à tous les comptes Windows du PC** :
 Menu **Thème ▾ → Ouvrir le dossier des thèmes** pour y accéder. Elle ne fait pas partie du dépôt et
 `uninstall.ps1` ne la supprime pas.
 
+Les **images, vidéos et polices importées** vont dans la **bibliothèque commune** voisine,
+`%ProgramData%\HydroShift LCD Theme Editor\media\` : importées une fois, elles sont proposées dans tous les thèmes
+(groupe « Bibliothèque commune » des listes de fichiers, « Ajouter une police de la bibliothèque »). Un fichier identique
+déjà présent est réutilisé ; un fichier différent du même nom reçoit un autre nom, jamais d'écrasement. Seuls les fichiers
+utilisés sont publiés sur l'écran, et l'export `.zip` d'un thème les embarque.
+
 - L'installation admin donne au groupe *Utilisateurs* le droit de modifier la bibliothèque et
   `Assets\ga2v\custom\` : n'importe quel compte peut éditer et publier. Contrepartie : tout compte local
   peut changer ce qu'affiche l'écran (`-GrantTo` de `install.ps1` pour restreindre à un compte).
@@ -80,10 +86,10 @@ Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications 
 | Déplacer / redimensionner | Glisser l'élément / ses poignées (Maj = garder les proportions), flèches = 1 px (Maj = 10 px) |
 | Aligner | Magnétisme sur le centre, les bords de l'écran et les autres éléments |
 | Modifier | Panneau de droite (élément sélectionné) ou réglages du thème et du fond (rien de sélectionné) |
-| Polices | Réglages du thème (rien de sélectionné) → **Polices du thème** → **+ Importer une police…** ; elle apparaît ensuite dans tous les champs « Police » du thème (renommer : modifier son nom, les éléments suivent) |
+| Polices | Réglages du thème (rien de sélectionné) → **Polices du thème** → **+ Importer une police…** ou **Ajouter une police de la bibliothèque** ; elle apparaît ensuite dans tous les champs « Police » du thème (renommer : modifier son nom, les éléments suivent) |
 | Effets de texte | Groupe « Effets du texte » des textes, heures et valeurs : contour, ombre, dégradé, effet animé |
 | Couleurs | Bouton ◐ à côté de chaque couleur : favoris du thème (« + » pour ajouter la couleur actuelle, clic droit pour retirer), couleurs récentes, couleurs déjà utilisées dans le thème |
-| Fond / images | Liste des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens |
+| Fond / images | Liste de la bibliothèque commune, des fichiers du thème et des médias L-Connect, bouton **Importer…** pour ajouter les tiens (rangés dans la bibliothèque commune) |
 | Calques | Ordre ▲ ▼, masquer ●, renommer (double-clic ou F2), dupliquer (Ctrl+D), supprimer (Suppr) |
 | Règles dynamiques | Section « Règles » (en bas à gauche) : **+ règle**, puis condition (capteur, seuil, hystérésis) et actions (n'importe quelle propriété d'un élément ou du fond : couleur, texte, clignotement, masquage, vidéo de fond…). Le voyant vert montre si la règle est déclenchée, **Tester** la force dans l'aperçu |
 | Liaisons capteur | Groupe « Liaisons capteur » d'un élément (ou « Liaisons du fond ») : une propriété suit un capteur en continu (opacité, rotation, couleur, teinte du fond…) |
@@ -91,7 +97,7 @@ Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications 
 | Annuler / Enregistrer | Ctrl+Z / Ctrl+Y, Ctrl+S |
 | Envoyer sur l'écran | **Publier sur l'écran** (enregistre puis publie tous les thèmes ; la première fois : installation admin) |
 | Emplacements | Bouton **Emplacements** : quel thème remplace chacun des 6 Style Express, sans conflit possible (« Appliquer et publier ») |
-| Gérer les thèmes | Menu **Thème ▾** : nouveau, dupliquer, importer / exporter en `.zip` (pour partager un thème), ouvrir le dossier des thèmes, supprimer (déplacé dans `.trash` de la bibliothèque) |
+| Gérer les thèmes | Menu **Thème ▾** : nouveau, dupliquer, importer / exporter en `.zip` (pour partager un thème), ouvrir le dossier des thèmes ou la bibliothèque commune, supprimer (déplacé dans `.trash` de la bibliothèque) |
 
 Chaque thème remplace l'emplacement Style Express choisi dans ses propriétés : sélectionne cet
 emplacement dans L-Connect 3 → HydroShift LCD → Style Express.
@@ -119,4 +125,4 @@ Désinstaller :
 3. ✅ Règles dynamiques (seuils, hystérésis) et liaisons continues capteur → propriété
 4. ✅ Gestion des thèmes (import/export .zip, corbeille) et des emplacements, publication instantanée sans droits admin avec rechargement à chaud sur l'écran
    - ✅ Bibliothèque de thèmes commune à tous les utilisateurs (`%ProgramData%`)
-5. ✅ Polices personnalisées et effets de texte
+5. ✅ Polices personnalisées et effets de texte, bibliothèque commune d'images, vidéos et polices

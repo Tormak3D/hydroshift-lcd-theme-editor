@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var state = {
-    dir: null, theme: null, files: [], ga2vMedia: [], fonts: [],
+    dir: null, theme: null, files: [], ga2vMedia: [], fonts: [], shared: [],
     themeList: [], sel: null, selRule: null, forced: {}, dirty: false, undo: [], redo: [], inst: null
   };
 
@@ -50,6 +50,7 @@
     if (!src) return '';
     if (/^(https?:|data:)/.test(src)) return src;
     if (src.indexOf('@ga2v/') === 0) return '/ga2v/' + src.slice(6);
+    if (src.indexOf('@shared/') === 0) return '/media/' + src.slice(8);
     return '/themes/' + state.dir + '/' + src;
   }
   function selected() {
@@ -635,9 +636,14 @@
       case 'file': {
         var fs = el('select');
         fs.appendChild(el('option', { value: '', text: '(aucun)' }));
-        var g1 = el('optgroup', { label: 'Fichiers du thème' });
-        state.files.filter(function (n) { return !FONT_RE.test(n); }).forEach(function (n) { g1.appendChild(el('option', { value: n, text: n })); });
-        fs.appendChild(g1);
+        var okType = function (n) { return !FONT_RE.test(n) && (!f.accept || f.accept.indexOf('video') >= 0 || !/\.(mp4|webm)$/i.test(n)); };
+        var g0 = el('optgroup', { label: 'Bibliothèque commune (tous les thèmes)' });
+        state.shared.filter(function (m) { return okType(m.name); })
+          .forEach(function (m) { g0.appendChild(el('option', { value: SHARED + m.name, text: m.name })); });
+        if (g0.children.length) fs.appendChild(g0);
+        var g1 = el('optgroup', { label: 'Fichiers de ce thème' });
+        state.files.filter(okType).forEach(function (n) { g1.appendChild(el('option', { value: n, text: n })); });
+        if (g1.children.length) fs.appendChild(g1);
         var g2 = el('optgroup', { label: 'Médias L-Connect' });
         state.ga2vMedia.filter(function (m) { return !f.accept || f.accept.indexOf('video') >= 0 || !/\.(mp4|webm)$/i.test(m); })
           .forEach(function (m) { g2.appendChild(el('option', { value: m, text: m.replace('@ga2v/', '') })); });
@@ -649,7 +655,7 @@
           set(v || undefined); done(); renderProps();
         };
         fs.addEventListener('change', function () { onPick(fs.value); });
-        var up = el('button', { text: 'Importer…', title: 'Ajouter un fichier au thème', onclick: function () { uploadFile(f.accept, onPick); } });
+        var up = el('button', { text: 'Importer…', title: 'Ajouter un fichier à la bibliothèque commune (utilisable par tous les thèmes)', onclick: function () { uploadFile(f.accept, onPick); } });
         wrap.append(labelEl, el('div', { class: 'row' }, [fs, up])); break;
       }
     }
@@ -1049,21 +1055,38 @@
           renameFontUses(f.family, undefined); fonts.splice(i, 1); save();
         } })]),
         sample,
-        el('div', { class: 'hint', text: f.src + (uses ? ' · utilisée par ' + uses + ' élément(s)' : ' · pas encore utilisée') })]));
+        el('div', { class: 'hint', text: (f.src.indexOf(SHARED) === 0 ? f.src.slice(SHARED.length) + ' (bibliothèque commune)' : f.src) +
+          (uses ? ' · utilisée par ' + uses + ' élément(s)' : ' · pas encore utilisée') })]));
     });
+    var addFont = function (src) {
+      if (fonts.some(function (x) { return x.src === src; })) { rebuild(); toast('Cette police est déjà dans le thème'); return; }
+      fonts.push({ family: fontFamilyFrom(src.replace(SHARED, '')), src: src }); save();
+    };
+    var libFonts = state.shared.filter(function (m) { return FONT_RE.test(m.name) && !fonts.some(function (x) { return x.src === SHARED + m.name; }); });
+    if (libFonts.length) {
+      var pickLib = el('select');
+      pickLib.appendChild(el('option', { value: '', text: '+ Ajouter une police de la bibliothèque…' }));
+      libFonts.forEach(function (m) { pickLib.appendChild(el('option', { value: SHARED + m.name, text: m.name })); });
+      pickLib.addEventListener('change', function () { if (pickLib.value) addFont(pickLib.value); });
+      fields.appendChild(pickLib);
+    }
     fields.appendChild(el('button', { text: '+ Importer une police…', title: '.ttf, .otf, .woff ou .woff2', onclick: function () {
-      uploadFile('.ttf,.otf,.woff,.woff2', function (file) {
-        if (!file || !FONT_RE.test(file)) { toast('Ce n’est pas un fichier de police (.ttf, .otf, .woff, .woff2)', 4000); return; }
-        var existing = fonts.find(function (x) { return x.src === file; });
-        if (existing) { rebuild(); toast('Fichier remplacé : ' + existing.family); return; }
-        fonts.push({ family: fontFamilyFrom(file), src: file }); save();
+      uploadFile('.ttf,.otf,.woff,.woff2', function (src) {
+        if (!src || !FONT_RE.test(src)) { toast('Ce n’est pas un fichier de police (.ttf, .otf, .woff, .woff2)', 4000); return; }
+        addFont(src);
       });
     } }));
-    if (!fonts.length) fields.appendChild(el('div', { class: 'hint', text: 'Ajoute tes propres polices (.ttf, .otf, .woff…) : elles apparaissent ensuite dans les champs « Police » de tous les éléments de ce thème et sont publiées avec lui.' }));
+    if (!fonts.length) fields.appendChild(el('div', { class: 'hint', text: 'Ajoute tes propres polices (.ttf, .otf, .woff…) : elles vont dans la bibliothèque commune, réutilisables par tous tes thèmes, et apparaissent dans les champs « Police » des éléments.' }));
     return el('div', { class: 'group' }, [el('h3', { text: 'Polices du thème' }), fields]);
   }
 
   // ---------------------------------------------------------------- files
+  // Imported files go to the shared media folder ("@shared/<name>"), usable by every theme.
+  // Files already in a theme folder (older themes, imported .zip) keep working.
+  var SHARED = '@shared/';
+  function loadShared() {
+    return api('GET', '/api/media').then(function (list) { state.shared = list; }).catch(function () {});
+  }
   function uploadFile(accept, cb) {
     var input = $('fileInput');
     input.accept = accept || '';
@@ -1072,8 +1095,15 @@
       var file = input.files[0]; if (!file) return;
       var name = file.name.replace(/[^\w .()-]/g, '_');
       $('status').textContent = 'Import de ' + name + '…';
-      api('PUT', '/api/themes/' + state.dir + '/files/' + encodeURIComponent(name), file, true)
-        .then(function () { if (state.files.indexOf(name) < 0) state.files.push(name); state.files.sort(); cb(name); toast(name + ' importé'); setDirty(state.dirty); })
+      api('PUT', '/api/media/' + encodeURIComponent(name), file, true)
+        .then(function (res) {
+          return loadShared().then(function () {
+            cb(res.src);
+            toast(res.reused ? res.name + ' était déjà dans la bibliothèque commune : réutilisé'
+              : res.name + ' ajouté à la bibliothèque commune' + (res.name !== name ? ' (un autre fichier portait déjà ce nom)' : ''), 3500);
+            setDirty(state.dirty);
+          });
+        })
         .catch(function (err) { toast('Import impossible : ' + err.message, 4000); });
     };
     input.click();
@@ -1323,6 +1353,7 @@
     $('btnExport').onclick = exportTheme;
     $('btnDelTheme').onclick = deleteTheme;
     $('btnOpenLib').onclick = function () { api('POST', '/api/open-folder').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
+    $('btnOpenMedia').onclick = function () { api('POST', '/api/open-folder?media=1').catch(function (e) { toast('Erreur : ' + e.message, 4000); }); };
     api('GET', '/api/info').then(function (info) {
       var n = $('libPath');
       n.textContent = info.themesDir + (info.themesWritable ? '' : ' (lecture seule : relance l’installation admin)');
@@ -1343,7 +1374,7 @@
       loadTheme(d);
     });
 
-    Promise.all([loadFonts(), api('GET', '/api/ga2v-media').then(function (m) { state.ga2vMedia = m; }).catch(function () {})])
+    Promise.all([loadFonts(), loadShared(), api('GET', '/api/ga2v-media').then(function (m) { state.ga2vMedia = m; }).catch(function () {})])
       .then(function () { return refreshThemeList(); })
       .then(function (list) {
         if (!list.length) { setDirty(false); toast('Aucun thème : clique sur « Nouveau ».', 4000); return; }
