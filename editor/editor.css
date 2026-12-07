@@ -170,6 +170,6 @@ header button, header select { white-space: nowrap; }
 .file-row { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
 .file-row button { flex: none; white-space: nowrap; }
 .fields > button, .fields > select { max-width: 100%; }
-#updateBar { background: #3a2a10; color: #ffd28a; border-bottom: 1px solid #6b4a14; padding: 7px 14px; font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-#updateBar[hidden] { display: none; }
+.notice-bar { background: #3a2a10; color: #ffd28a; border-bottom: 1px solid #6b4a14; padding: 7px 14px; font-size: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.notice-bar[hidden] { display: none; }
 .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }

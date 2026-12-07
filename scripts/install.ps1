@@ -33,6 +33,9 @@ if (-not $NoService -and -not ([Security.Principal.WindowsPrincipal][Security.Pr
 }
 
 $repo   = Split-Path $PSScriptRoot -Parent
+# Version of what this script sets up (tags in index.html, rights, library). Bump scripts\install.version when
+# install.ps1 changes something that publishing cannot do: the editor then offers to run the install again.
+$installVersion = [int]((Get-Content (Join-Path $PSScriptRoot 'install.version') -TotalCount 1).Trim())
 $custom = Join-Path $Ga2v 'custom'
 $utf8   = New-Object Text.UTF8Encoding($false)
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -135,6 +138,12 @@ $idx = Remove-HSTags ([IO.File]::ReadAllText($idxPath, [Text.Encoding]::UTF8))
 $idx = $idx -replace '</head>', ($HSTags + '</head>')
 [IO.File]::WriteAllText($idxPath, $idx, $utf8)
 Write-Host "index.html patched"
+
+# Installed version, read by the editor (tools/publish.py) to offer an update when install.ps1 changes
+$info = [ordered]@{ version = $installVersion; installedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss');
+                    themesDir = $Themes; grantTo = $GrantTo; by = [Security.Principal.WindowsIdentity]::GetCurrent().Name }
+[IO.File]::WriteAllText((Join-Path $custom 'install.json'), (ConvertTo-Json $info), $utf8)
+Write-Host "Install version $installVersion"
 
 # 5. Restart
 if (-not $NoService) { Start-LConnectService }

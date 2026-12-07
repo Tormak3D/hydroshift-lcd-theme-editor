@@ -81,7 +81,12 @@ précédente (pas besoin de fermer la fenêtre).
 **Première fois** (et après chaque mise à jour de L-Connect, qui efface ses fichiers) : « Publier » lance
 l'installation avec les droits admin, puis le service L-Connect redémarre. **Ensuite**, publier est instantané :
 pas de droits admin, pas de redémarrage, l'écran recharge les thèmes tout seul en 3 secondes.
-Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications non publiées* ou *Installation admin requise*.
+Le badge à côté du bouton indique l'état : *Écran à jour*, *Modifications non publiées*, *Installation à mettre à jour*
+ou *Installation admin requise*.
+
+L'installation est **versionnée** (`scripts/install.version`, enregistrée dans `Assets\ga2v\custom\install.json`) : quand une
+nouvelle version de l'outil change ce que fait l'installation, l'éditeur affiche un bandeau **Mettre à jour l'installation**
+(un clic, droits admin, une fois). Les publications continuent de marcher en attendant.
 
 | Action | Comment |
 |---|---|

@@ -1199,6 +1199,7 @@
     ok: ['ok', '● Écran à jour', 'Les thèmes enregistrés sont sur l\'écran.'],
     outdated: ['outdated', '● Modifications non publiées', 'Clique sur « Publier sur l\'écran » (pas de droits admin, pas de redémarrage).'],
     'needs-install': ['install', '● Installation admin requise', 'Une installation avec les droits admin est nécessaire une fois (ancienne version installée ou dossier non modifiable). Ensuite, publier sera instantané.'],
+    'install-outdated': ['install', '● Installation à mettre à jour', "L'installation dans L-Connect date d'une version précédente de l'outil. La publication marche encore ; clique ici pour la mettre à jour (droits admin, une fois)."],
     'not-installed': ['install', '● Pas installé', 'Rien n\'est installé dans L-Connect (ou une mise à jour de L-Connect a tout effacé) : la publication lancera l\'installation admin.']
   };
   var lastScreen = null;
@@ -1209,12 +1210,34 @@
       var chip = $('screenStatus');
       chip.className = 'chip ' + t[0];
       chip.textContent = t[1];
-      chip.title = t[2] + (st.publishedAt ? '\nDernière publication : ' + st.publishedAt : '') + '\nL-Connect : ' + st.ga2v;
+      chip.title = t[2] + (st.publishedAt ? '\nDernière publication : ' + st.publishedAt : '') +
+        (st.installed ? '\nInstallation : version ' + (st.installVersion || 'non versionnée') + (st.installedAt ? ' du ' + st.installedAt : '') +
+          ' (version actuelle de l\'outil : ' + st.requiredInstall + ')' : '') + '\nL-Connect : ' + st.ga2v;
+      var needsAdmin = /install/.test(st.state);
+      chip.style.cursor = needsAdmin ? 'pointer' : '';
+      chip.onclick = needsAdmin ? function () { adminInstall(st.state, st); } : null;
+      showInstallBar(st);
       return st;
     }).catch(function () { $('screenStatus').textContent = '● état inconnu'; });
   }
-  function adminInstall(reason) {
+  // Banner offering to update the install when install.ps1 changed since it last ran
+  var installBarDismissed = false;
+  function showInstallBar(st) {
+    var bar = $('installBar');
+    if (st.state !== 'install-outdated' || installBarDismissed) { bar.hidden = true; return; }
+    if (!bar.hidden) return;
+    bar.innerHTML = '';
+    bar.append(el('span', { text: '⚠ L’installation dans L-Connect date d’une version précédente de l’outil (' +
+        (st.installVersion ? 'version ' + st.installVersion : 'non versionnée') + ', version actuelle ' + st.requiredInstall +
+        '). Tes publications marchent encore, mais mets-la à jour pour éviter les mauvaises surprises.' }),
+      el('button', { text: 'Mettre à jour l’installation', onclick: function () { adminInstall('install-outdated', st); } }),
+      el('button', { text: 'Plus tard', onclick: function () { installBarDismissed = true; bar.hidden = true; } }));
+    bar.hidden = false;
+  }
+  function adminInstall(reason, st) {
     var why = reason === 'not-installed' ? 'Rien n\'est encore installé dans L-Connect (ou une mise à jour l\'a effacé).'
+      : reason === 'install-outdated' ? 'L\'installation dans L-Connect date d\'une version précédente de l\'outil (' +
+          (st && st.installVersion ? 'version ' + st.installVersion : 'non versionnée') + ', version actuelle ' + (st ? st.requiredInstall : '?') + ').'
       : 'La version installée sur l\'écran est ancienne ou son dossier n\'est pas modifiable.';
     if (!confirm(why + '\n\nLancer l\'installation ? Une fenêtre va demander les droits administrateur, puis le service L-Connect redémarrera.\nC\'est la seule fois : les publications suivantes seront instantanées, sans droits admin.')) return Promise.resolve();
     return api('POST', '/api/install').then(function () {
@@ -1232,7 +1255,7 @@
   function publishToScreen() {
     return save().then(function () { return fetch('/api/publish', { method: 'POST' }); }).then(function (r) {
       return r.json().then(function (j) {
-        if (r.status === 409) return adminInstall(j.needsInstall);
+        if (r.status === 409) return adminInstall(j.needsInstall, lastScreen);
         if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
         (j.warnings || []).forEach(function (w) { toast('⚠ ' + w, 6000); });
         var cur = state.theme && state.theme.slot;

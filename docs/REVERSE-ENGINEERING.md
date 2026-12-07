@@ -60,6 +60,11 @@ L'interface renvoie son profil au service à son ouverture.
   thèmes changés → `themes.js` réinjecté ; moteur changé → `hs-engine.js` réinjecté puis thèmes reconstruits ;
   chargeur changé → le nouveau `hs-loader.js` reprend la main (`handover()` / `dispose()` de l'ancien : dernier
   Effect sélectionné, derniers capteurs).
+- Version de l'installation : `scripts/install.version` (un entier). `install.ps1` l'écrit dans `custom\install.json`
+  (avec la date, le dossier des thèmes et le groupe autorisé) ; `publish.py --status` compare les deux et renvoie l'état
+  `install-outdated` quand l'installation est plus ancienne. **À incrémenter** dès qu'`install.ps1` change quelque chose que la
+  publication ne refait pas (balises d'`index.html`, droits, dossiers) ; inutile pour le moteur, le chargeur ou les thèmes,
+  que la publication recopie.
 - Une mise à jour de L-Connect remplace `ga2v` : les balises disparaissent d'`index.html`, l'éditeur affiche
   « Pas installé » et la publication relance l'installation admin.
 

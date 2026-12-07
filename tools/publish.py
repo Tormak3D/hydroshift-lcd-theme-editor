@@ -112,6 +112,14 @@ def fingerprint(themes_dir, repo=REPO):
     return h.hexdigest()[:16]
 
 
+def required_install(repo=REPO):
+    """Version of scripts/install.ps1 in this copy of the tool (scripts/install.version)."""
+    try:
+        return int(_read(os.path.join(repo, "scripts", "install.version")).split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
 def _writable(d):
     try:
         p = os.path.join(d, ".write-test-" + uuid.uuid4().hex[:6])
@@ -248,11 +256,22 @@ def status(ga2v=DEFAULT_GA2V, themes_dir=None, repo=REPO):
     except (OSError, ValueError):
         pass
     s["publishedAt"] = pub.get("time")
+    inst = {}
+    try:
+        inst = json.loads(_read(os.path.join(custom, "install.json")))
+    except (OSError, ValueError):
+        pass
+    s["installVersion"] = int(inst.get("version") or 0)   # 0: installed by a version without install.json
+    s["installedAt"] = inst.get("installedAt")
+    s["requiredInstall"] = required_install(repo)
+    s["installNewer"] = s["installed"] and s["installVersion"] > s["requiredInstall"]
     s["upToDate"] = pub.get("fingerprint") == fingerprint(themes_dir, repo)
     if not s["installed"]:
         s["state"] = "not-installed"
     elif not (s["writable"] and s["hotReload"]):
         s["state"] = "needs-install"
+    elif s["installVersion"] < s["requiredInstall"]:
+        s["state"] = "install-outdated"   # publishing still works; the editor offers to update the install
     elif not s["upToDate"]:
         s["state"] = "outdated"
     else:
